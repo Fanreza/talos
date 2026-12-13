@@ -434,15 +434,15 @@ async function main(): Promise<void> {
         ? refIface.encodeFunctionData('run', [BigInt(runArg)])
         : refIface.encodeFunctionData('run', [1n]));
     const gasOverride = getArg('--gas') ? BigInt(getArg('--gas')!) : undefined;
-    jsonOut(
-      await new SponsorShieldPreflight(rpc).evaluate({
-        sender,
-        payer: sponsor,
-        to,
-        data,
-        gasLimitOverride: gasOverride,
-      })
-    );
+    const decision = await new SponsorShieldPreflight(rpc).evaluate({
+      sender,
+      payer: sponsor,
+      to,
+      data,
+      gasLimitOverride: gasOverride,
+    });
+    jsonOut(decision);
+    if (!decision.approved) process.exitCode = 1;
     return;
   }
 
@@ -452,16 +452,16 @@ async function main(): Promise<void> {
     const to = getArg('--to') ?? PHAROS_ATLANTIC.contracts.referenceApp;
     const runArg = getArg('--run') ?? '1';
     const data = getArg('--data') ?? refIface.encodeFunctionData('run', [BigInt(runArg)]);
-    jsonOut(
-      await new MultiSponsorRouter(new SponsorShieldPreflight(rpc)).route(
-        { sender, to, data },
-        [
-          { label: 'ChallengeSponsor', address: PHAROS_ATLANTIC.contracts.challengeSponsor, priority: 1 },
-          { label: 'FaucetSponsor', address: PHAROS_ATLANTIC.contracts.faucetSponsor, priority: 2 },
-          { label: 'TargetedSponsor', address: PHAROS_ATLANTIC.contracts.targetedSponsor, priority: 3 },
-        ]
-      )
+    const routed = await new MultiSponsorRouter(new SponsorShieldPreflight(rpc)).route(
+      { sender, to, data },
+      [
+        { label: 'ChallengeSponsor', address: PHAROS_ATLANTIC.contracts.challengeSponsor, priority: 1 },
+        { label: 'FaucetSponsor', address: PHAROS_ATLANTIC.contracts.faucetSponsor, priority: 2 },
+        { label: 'TargetedSponsor', address: PHAROS_ATLANTIC.contracts.targetedSponsor, priority: 3 },
+      ]
     );
+    jsonOut(routed);
+    if (!routed.routed) process.exitCode = 1;
     return;
   }
 
