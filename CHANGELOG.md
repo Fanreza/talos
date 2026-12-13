@@ -4,6 +4,7 @@ All notable changes to `talos` are documented in this file.
 
 ## [1.4.0] - 2026-12-14
 ### Added
+- Native Python SDK (`sdks/python`, package `talos-pharos`) with 14-field EIP-2718 `0x53` RLP codec/signer, EOA payer authorization, `PharosRpcClient`, `SponsorRegistryReader`, `SponsorShieldPreflight`, `ReceiptForensics`, `quote_stablecoin_gas`, and `pytest` CI job.
 - Strict `uint64` bounds and `maxFeePerGas >= maxPriorityFeePerGas` checks in `src/core/codec.ts`.
 - EIP-2 low-`s` ECDSA validation in `decodeSponsoredTransaction` and `verifyEoaPayerAuthorization`.
 - `NO_TX_ORIGIN`, `block.coinbase`, and `gasleft()` checks in `lintSponsorSolidity`.

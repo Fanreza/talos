@@ -168,6 +168,7 @@ Full snapshots and fee attribution: **[SUBMISSION_PROOF.md](./SUBMISSION_PROOF.m
 
 ## Documentation
 
+- **[sdks/python/](./sdks/python/):** Native Python SDK (`talos-pharos`) for type-`0x53` signing, preflight, `SponsorRegistry` inspection, and receipt forensics
 - **[examples/](./examples/):** Runnable examples (`01-basic-gasless.ts`, `02-express-relayer.ts`, `03-x402-agent.ts`, `04-batch-parallel.ts`)
 - **[docs/API_REFERENCE.md](./docs/API_REFERENCE.md):** SDK, CLI, middleware, and MCP API reference
 - **[docs/SPEC.md](./docs/SPEC.md):** Protocol constants, architecture, and module specifications

@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "talos-pharos"
+version = "1.4.0"
+description = "Python SDK for Pharos native type-0x53 sponsored transactions, preflight guard, SponsorRegistry reader, and receipt forensics."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.10"
+authors = [{ name = "Fanreza" }]
+keywords = ["pharos", "sponsored-transactions", "0x53", "gasless", "evm", "sdk", "x402"]
+dependencies = [
+  "eth-account>=0.11.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/Fanreza/talos"
+Repository = "https://github.com/Fanreza/talos"
+Issues = "https://github.com/Fanreza/talos/issues"
+
+[tool.setuptools.packages.find]
+include = ["talos*"]
+
+[tool.setuptools.package-data]
+talos = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
