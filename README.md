@@ -113,6 +113,9 @@ npx talos preflight --sender 0x25fB52EE1942a3EfEF1732C8125ef953bc475B46 --run 0
 npx talos route --sender 0x96786BaEd9A2ea5BD8B8A5eF713005721C02cc3C --run 1
 npx talos diagnose 0x504cd21b9b9fdcb0e4ec11f96a92a8df7aad9c2fdf10000a11def800d12c842f
 npx talos reconcile <txHash1> <txHash2> --md                       # Revert compensation ledger (--csv|--md)
+npx talos scan-blocks --from <N> --to <M>                          # Multi-block vault & QuotaReserved reconciliation
+npx talos race <txHash1> <txHash2>                                 # In-block concurrency order analyzer
+npx talos metrics 0xfa219F1493D5ee63cEbC266327E40F0A299D431B       # Prometheus gauge metrics for Grafana/Datadog
 npx talos watch 0xfa219F1493D5ee63cEbC266327E40F0A299D431B          # SponsorRegistry vault monitor
 ```
 

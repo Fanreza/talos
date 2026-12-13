@@ -21,5 +21,6 @@ export * from './core/lifecycle.js';
 export * from './core/vault.js';
 export * from './core/policy.js';
 export * from './core/scaffold.js';
+export * from './core/observability.js';
 export * from './core/client.js';
 export * from './middleware/express.js';

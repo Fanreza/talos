@@ -8,6 +8,9 @@ import {
   computeSenderDigest,
   decodeSponsoredTransaction,
   signSponsoredTransaction,
+  signEoaPayerAuthorization,
+  verifyEoaPayerAuthorization,
+  signEoaSponsoredTransaction,
   rlpUint,
   SponsorShieldPreflight,
   ReceiptForensics,
@@ -34,9 +37,13 @@ import {
   replaceSponsoredTx,
   waitForSponsoredReceipt,
   MultiRpcClient,
+  fromEip1193Provider,
   SponsorVaultManager,
   createDeclarativePolicyHook,
   generateParallelSafeSponsorSol,
+  formatPrometheusMetrics,
+  analyzeConcurrencyOrder,
+  scanSponsorBlocks,
   createSponsorGuardMiddleware,
   PHAROS_ATLANTIC,
   CHALLENGE_SPONSOR_ABI,
@@ -707,6 +714,151 @@ describe('8. v1.1 Production Lifecycle, MultiRpc, VaultManager, Policy & Scaffol
     expect(lint.passed).toBe(true);
     expect(lint.grade).toBe('A+');
     expect(lint.findings.length).toBe(0);
+  });
+});
+
+describe('9. v1.2 Spec-Complete EOA Payer, EIP-1193 Adapter, Metrics & Concurrency', () => {
+  it('signs and verifies 65-byte EOA payer_data and self-sponsored (sender == payer) 0x53 tx', () => {
+    const senderWallet = ethers.Wallet.createRandom();
+    const payerWallet = ethers.Wallet.createRandom();
+    const txFields = {
+      chainId: BigInt(PHAROS_ATLANTIC.chainId),
+      nonce: 3n,
+      maxPriorityFeePerGas: 1_000_000_000n,
+      maxFeePerGas: 2_000_000_000n,
+      gasLimit: 50_000n,
+      to: PHAROS_ATLANTIC.contracts.referenceApp,
+      value: 0n,
+      data: '0xa444f5e9',
+    };
+
+    const signed = signEoaSponsoredTransaction(senderWallet, payerWallet, txFields);
+    const decoded = decodeSponsoredTransaction(signed.raw);
+    expect(decoded.sender).toBe(senderWallet.address);
+    expect(decoded.payer).toBe(payerWallet.address);
+    expect(ethers.getBytes(decoded.payerData).length).toBe(65);
+
+    const check = verifyEoaPayerAuthorization(
+      { ...txFields, sender: senderWallet.address, expectedPayer: payerWallet.address },
+      decoded.payerData
+    );
+    expect(check.valid).toBe(true);
+    expect(check.recoveredPayer).toBe(payerWallet.address);
+
+    // Reject wrong length payer_data
+    const bad = verifyEoaPayerAuthorization(
+      { ...txFields, sender: senderWallet.address, expectedPayer: payerWallet.address },
+      '0x1234'
+    );
+    expect(bad.valid).toBe(false);
+
+    // Verify self-sponsored (payer == sender) works identically
+    const selfPayerData = signEoaPayerAuthorization(senderWallet, {
+      ...txFields,
+      sender: senderWallet.address,
+    });
+    expect(
+      verifyEoaPayerAuthorization(
+        { ...txFields, sender: senderWallet.address, expectedPayer: senderWallet.address },
+        selfPayerData
+      ).valid
+    ).toBe(true);
+  });
+
+  it('wraps any EIP-1193 / viem provider via fromEip1193Provider', async () => {
+    const adapter = fromEip1193Provider({
+      async request({ method }) {
+        if (method === 'eth_chainId') return '0xa8231';
+        throw new Error('unexpected');
+      },
+    });
+    expect(await adapter.call<string>('eth_chainId')).toBe('0xa8231');
+  });
+
+  it('exports valid Prometheus gauge exposition format with circuit breaker metrics', async () => {
+    const audit = await new SponsorTrustAuditor(createMockRpc({})).audit(
+      PHAROS_ATLANTIC.contracts.challengeSponsor
+    );
+    const cb = new GaslessCircuitBreaker();
+    const prom = formatPrometheusMetrics(audit, cb.getSnapshot());
+    expect(prom).toContain('talos_vault_locked_pros');
+    expect(prom).toContain('talos_vault_tx_runway');
+    expect(prom).toContain('talos_circuit_breaker_state');
+  });
+
+  it('reconstructs in-block concurrency race order and detects atMostOneApproved', async () => {
+    const sA = '0x25fB52EE1942a3EfEF1732C8125ef953bc475B46';
+    const sC = '0x96786BaEd9A2ea5BD8B8A5eF713005721C02cc3C';
+    const sponsor = PHAROS_ATLANTIC.contracts.challengeSponsor;
+    const quotaTopic = challengeIface.getEvent('QuotaReserved')!.topicHash;
+    const encodedLog = challengeIface.encodeEventLog('QuotaReserved', [sA, 1n, 100_000n, 900_000n]);
+
+    const raceRpc: RpcClient = {
+      url: 'mock://race',
+      async call<T>(method: string, params: unknown[] = []): Promise<T> {
+        if (method === 'eth_getTransactionByHash') {
+          const h = String(params[0]);
+          return {
+            hash: h,
+            type: '0x53',
+            from: h === '0x11' ? sA : sC,
+            to: PHAROS_ATLANTIC.contracts.referenceApp,
+            gas: '0xc350',
+            maxFeePerGas: '0x77359400',
+            payer: sponsor,
+          } as T;
+        }
+        if (method === 'eth_getTransactionReceipt') {
+          const h = String(params[0]);
+          return {
+            transactionHash: h,
+            blockNumber: '0x100',
+            transactionIndex: h === '0x11' ? '0x0' : '0x1',
+            type: '0x53',
+            status: h === '0x11' ? '0x1' : '0x0',
+            gasUsed: '0x7530',
+            effectiveGasPrice: '0x3b9aca00',
+            logs: h === '0x11' ? [{ address: sponsor, topics: [quotaTopic, ...encodedLog.topics.slice(1)], data: encodedLog.data }] : [],
+          } as T;
+        }
+        if (method === 'eth_getBalance') {
+          const addr = String(params[0]).toLowerCase();
+          const block = String(params[1]);
+          if (addr === sC.toLowerCase() && block === '0x100') {
+            return ethers.toQuantity(ethers.parseEther('0.02') - 30_000n * 1_000_000_000n) as T;
+          }
+          return ethers.toQuantity(ethers.parseEther('0.02')) as T;
+        }
+        if (method === 'eth_call') return '0x0' as T;
+        throw new Error(`Unhandled ${method}`);
+      },
+    };
+
+    const race = await analyzeConcurrencyOrder(raceRpc, ['0x22', '0x11']);
+    expect(race.sameBlock).toBe(true);
+    expect(race.orderedTxs[0].txHash).toBe('0x11');
+    expect(race.orderedTxs[1].txHash).toBe('0x22');
+    expect(race.approvedCount).toBe(1);
+    expect(race.declinedCount).toBe(1);
+    expect(race.atMostOneApproved).toBe(true);
+  });
+
+  it('scans multi-block QuotaReserved range in scanSponsorBlocks', async () => {
+    const sA = '0x25fB52EE1942a3EfEF1732C8125ef953bc475B46';
+    const encodedLog = challengeIface.encodeEventLog('QuotaReserved', [sA, 1n, 500_000_000_000_000n, 1_000_000n]);
+    const baseRpc = createMockRpc({});
+    const rangeRpc: RpcClient = {
+      url: 'mock://range',
+      async call<T>(method: string, params: unknown[] = []): Promise<T> {
+        if (method === 'eth_getLogs') {
+          return [{ blockNumber: '0x200', transactionHash: '0xaa', topics: encodedLog.topics, data: encodedLog.data }] as T;
+        }
+        return baseRpc.call<T>(method, params);
+      },
+    };
+    const summary = await scanSponsorBlocks(rangeRpc, PHAROS_ATLANTIC.contracts.challengeSponsor, 500, 520);
+    expect(summary.activeBlocks).toBe(1);
+    expect(summary.totalReservedWei).toBe(500_000_000_000_000n);
   });
 });
 

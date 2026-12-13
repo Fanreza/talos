@@ -144,3 +144,20 @@ export class MultiRpcClient implements RpcClient {
   }
 }
 
+// EIP-1193 / viem Transport Adapter (zero extra dependencies)
+export interface Eip1193ProviderLike {
+  request(args: { method: string; params?: unknown[] }): Promise<unknown>;
+}
+
+export function fromEip1193Provider(
+  provider: Eip1193ProviderLike,
+  label = 'eip1193://provider'
+): RpcClient {
+  return {
+    url: label,
+    async call<T = unknown>(method: string, params: unknown[] = []): Promise<T> {
+      return (await provider.request({ method, params })) as T;
+    },
+  };
+}
+

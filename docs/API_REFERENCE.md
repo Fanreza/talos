@@ -368,4 +368,16 @@ const lockTx = vault.encodeLockFor(sponsorAddr, topUp.recommendedTopUpWei);
 
 // Declarative JSON policy file (`talos.policy.json`)
 const hook = createDeclarativePolicyHook(loadPolicyFile('./talos.policy.json'));
+
+// EOA Payer 65-byte ECDSA authorization (supports sender == payer)
+const eoaSigned = signEoaSponsoredTransaction(senderWallet, payerWallet, txFields);
+const eoaCheck = verifyEoaPayerAuthorization({ ...txFields, sender: senderWallet.address, expectedPayer: payerWallet.address }, eoaSigned.payerData);
+
+// EIP-1193 / viem provider adapter
+const viemRpc = fromEip1193Provider(publicClient.transport);
+
+// Multi-block vault reconciliation, Prometheus metrics & concurrency analyzer
+const range = await scanSponsorBlocks(rpc, sponsorAddr, 34569000, 34569050);
+const promText = formatPrometheusMetrics(auditReport, cb.getSnapshot());
+const race = await analyzeConcurrencyOrder(rpc, [txHash1, txHash2]);
 ```

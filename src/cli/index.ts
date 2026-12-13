@@ -22,6 +22,9 @@ import {
   decodeVoucherPayerData,
   quoteStablecoinGas,
   generateParallelSafeSponsorSol,
+  scanSponsorBlocks,
+  formatPrometheusMetrics,
+  analyzeConcurrencyOrder,
   REFERENCE_APP_ABI,
 } from '../index.js';
 
@@ -418,6 +421,31 @@ async function main(): Promise<void> {
     return;
   }
 
+  if (cmd === 'metrics') {
+    const sponsor = process.argv[3] ?? PHAROS_ATLANTIC.contracts.challengeSponsor;
+    const audit = await new SponsorTrustAuditor(rpc).audit(sponsor);
+    process.stdout.write(formatPrometheusMetrics(audit));
+    return;
+  }
+
+  if (cmd === 'scan-blocks') {
+    const from = Number(getArg('--from'));
+    const to = Number(getArg('--to'));
+    if (!Number.isFinite(from) || !Number.isFinite(to)) {
+      throw new Error('Usage: talos scan-blocks --from <block> --to <block> [--sponsor <addr>]');
+    }
+    const sponsor = getArg('--sponsor') ?? PHAROS_ATLANTIC.contracts.challengeSponsor;
+    jsonOut(await scanSponsorBlocks(rpc, sponsor, from, to));
+    return;
+  }
+
+  if (cmd === 'race') {
+    const hashes = process.argv.slice(3).filter((a) => a.startsWith('0x'));
+    if (hashes.length < 2) throw new Error('Usage: talos race <0x_hash_1> <0x_hash_2> [...]');
+    jsonOut(await analyzeConcurrencyOrder(rpc, hashes));
+    return;
+  }
+
   console.log(`talos - All-in-One Developer Toolkit for Pharos Type-0x53 Sponsored Transactions
 
 Commands:
@@ -437,6 +465,9 @@ Commands:
   talos route --sender <addr> [--run 1]      Multi-sponsor parallel router & auto-failover
   talos diagnose <txHash>                    4-way fee-attribution receipt forensics
   talos reconcile <txHash...> [--csv|--md]   Phantom-burn & off-chain revert compensation ledger
+  talos scan-blocks --from N --to M          Multi-block vault & QuotaReserved range reconciliation
+  talos race <txHash1> <txHash2>             Reconstruct in-block concurrency execution order
+  talos metrics [sponsorAddr]                Export Prometheus gauge metrics for Grafana/Datadog
   talos watch [sponsorAddr] [--webhook url]  Live SponsorRegistry vault & exit watchdog
 `);
 }

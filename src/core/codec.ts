@@ -75,6 +75,98 @@ export function computeEoaPayerDigest(params: {
   );
 }
 
+/**
+ * Produces the 65-byte ECDSA payer_data (`r || s || y_parity`) for an empty-code EOA payer.
+ */
+export function signEoaPayerAuthorization(
+  payerWallet: ethers.Wallet | ethers.HDNodeWallet,
+  params: {
+    chainId: bigint;
+    sender: string;
+    nonce: bigint;
+    maxPriorityFeePerGas: bigint;
+    maxFeePerGas: bigint;
+    gasLimit: bigint;
+  }
+): string {
+  const digest = computeEoaPayerDigest(params);
+  const sig = ethers.Signature.from(payerWallet.signingKey.sign(digest));
+  return ethers.hexlify(
+    ethers.concat([
+      ethers.zeroPadValue(sig.r, 32),
+      ethers.zeroPadValue(sig.s, 32),
+      new Uint8Array([sig.yParity]),
+    ])
+  );
+}
+
+/**
+ * Verifies a 65-byte EOA payer_data signature and recovers the payer address.
+ */
+export function verifyEoaPayerAuthorization(
+  params: {
+    chainId: bigint;
+    sender: string;
+    nonce: bigint;
+    maxPriorityFeePerGas: bigint;
+    maxFeePerGas: bigint;
+    gasLimit: bigint;
+    expectedPayer: string;
+  },
+  payerDataHex: string
+): { valid: boolean; recoveredPayer: string; reason: string } {
+  const bytes = ethers.getBytes(payerDataHex);
+  if (bytes.length !== 65) {
+    return {
+      valid: false,
+      recoveredPayer: ethers.ZeroAddress,
+      reason: `Expected 65-byte EOA payer_data, got ${bytes.length} bytes.`,
+    };
+  }
+  const r = ethers.hexlify(bytes.slice(0, 32));
+  const s = ethers.hexlify(bytes.slice(32, 64));
+  const yParityByte = bytes[64];
+  if (yParityByte !== 0 && yParityByte !== 1) {
+    return {
+      valid: false,
+      recoveredPayer: ethers.ZeroAddress,
+      reason: `Invalid y_parity byte: ${yParityByte} (must be 0x00 or 0x01).`,
+    };
+  }
+  const digest = computeEoaPayerDigest(params);
+  const recovered = ethers.recoverAddress(digest, { r, s, yParity: yParityByte as 0 | 1 });
+  const expected = ethers.getAddress(params.expectedPayer);
+  const valid = recovered.toLowerCase() === expected.toLowerCase();
+  return {
+    valid,
+    recoveredPayer: recovered,
+    reason: valid ? 'Valid 65-byte EOA payer authorization.' : `Recovered ${recovered} != expected ${expected}.`,
+  };
+}
+
+/**
+ * Signs a complete type-0x53 transaction where an EOA (including sender == payer) funds gas.
+ */
+export function signEoaSponsoredTransaction(
+  senderWallet: ethers.Wallet | ethers.HDNodeWallet,
+  payerWallet: ethers.Wallet | ethers.HDNodeWallet,
+  tx: Omit<SponsoredTxParams, 'payer' | 'payerData'>
+): SignedSponsoredTx {
+  const payerData = signEoaPayerAuthorization(payerWallet, {
+    chainId: tx.chainId,
+    sender: senderWallet.address,
+    nonce: tx.nonce,
+    maxPriorityFeePerGas: tx.maxPriorityFeePerGas,
+    maxFeePerGas: tx.maxFeePerGas,
+    gasLimit: tx.gasLimit,
+  });
+  return signSponsoredTransaction(senderWallet, {
+    ...tx,
+    payer: payerWallet.address,
+    payerData,
+  });
+}
+
 export function signSponsoredTransaction(
   senderWallet: ethers.Wallet | ethers.HDNodeWallet,
   tx: SponsoredTxParams
