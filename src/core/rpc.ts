@@ -1,6 +1,8 @@
 // Resilient JSON-RPC Client (Browser + Node.js compatible)
 // Includes concurrency throttling and exponential backoff on public RPC HTTP 429 / CU limits
 
+import { PHAROS_ATLANTIC } from './constants.js';
+
 export interface RpcClient {
   readonly url: string;
   call<T = unknown>(method: string, params?: unknown[]): Promise<T>;
@@ -42,7 +44,7 @@ export class PharosRpcClient implements RpcClient {
   private queue: Promise<void> = Promise.resolve();
   private lastRequestAt = 0;
 
-  constructor(url: string, options: PharosRpcOptions = {}) {
+  constructor(url: string = PHAROS_ATLANTIC.defaultRpcUrl, options: PharosRpcOptions = {}) {
     this.url = url;
     this.timeoutMs = options.timeoutMs ?? 20_000;
     this.maxRetries = options.maxRetries ?? 4;
