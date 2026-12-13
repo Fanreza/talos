@@ -1,6 +1,6 @@
-# Architecture Decision Records (ADRs): `pharos-sponsor-shield`
+# Architecture Decision Records (ADRs): `talos`
 
-This log captures key architectural decisions for `pharos-sponsor-shield` on Pharos Atlantic Testnet (`v0.19.0`, Chain ID `688689`).
+This log captures key architectural decisions for `talos` (`https://github.com/Fanreza/talos`) on Pharos Atlantic Testnet (`v0.19.0`, Chain ID `688689`).
 
 ---
 
@@ -61,11 +61,20 @@ This log captures key architectural decisions for `pharos-sponsor-shield` on Pha
 
 ---
 
-## ADR-006: Full-Stack Open-Core Architecture (SDK + CLI + Middleware + Web Console)
+## ADR-006: Lean Zero-Bloat Runtime Package (SDK + CLI + Middleware + MCP, No Heavy Frontend)
 
-- **Status:** Accepted (Updated)
-- **Date:** 2026-12-13
-- **Context:** Operators and developers expect a visual SaaS console (like Alchemy Gas Manager, Pimlico Dashboard, and Tenderly) to inspect `SponsorRegistry` vaults, simulate `0x53` preflights, and export compensation ledgers, while challenge reviewers require fast, deterministic CLI reproduction using fresh accounts.
-- **Decision:** Build a clean monorepo/modular TypeScript architecture where the core `@pharos-sponsor-shield/core` SDK powers three thin surfaces: (1) a **Web Console** (React + Vite + Tailwind) for interactive Vault Monitoring, 6-Stage Preflight Simulation, Multi-Sponsor Routing, and Tx Forensics / CSV-JSON Ledger Export, (2) a **`shield` CLI** + 1-command verifier (`npm run verify`), and (3) a drop-in HTTP/Express **Relayer Middleware**.
-- **Alternatives Considered:** CLI-only tool (less accessible for non-CLI demos and operators); tightly coupled Next.js app with embedded backend logic (hurts SDK reusability).
-- **Consequences:** Delivers a real, interactive B2B SaaS product experience while keeping the underlying SDK 100% reusable and CLI verification 100% deterministic.
+- **Status:** Accepted
+- **Date:** 2026-12-14
+- **Context:** Track 2 developer tools must install fast (`npm ci`), work deterministically in CI and reviewer environments, and integrate cleanly into `PharosNetwork/examples`.
+- **Decision:** Keep `talos` strictly lean with only `ethers` and `dotenv` as runtime dependencies, exposing a TypeScript SDK, 16-command CLI (`talos`), Express relayer middleware, and 8-tool MCP server (`talos-mcp`), paired with a deployed live reference contract (`PharosRescueVault`).
+- **Consequences:** Sub-2-second `npm test` (25 unit tests), instant `npm install github:Fanreza/talos`, and zero UI fragility during reviewer reproduction.
+
+---
+
+## ADR-007: Static Block-STM Linting, Red-Team Fuzzing & AI `x402` Payment Bridge
+
+- **Status:** Accepted
+- **Date:** 2026-12-14
+- **Context:** Pharos's unique Block-STM parallel execution, deterministic `willPay` constraints, and `x402` AI agent ecosystem create tooling gaps not addressed by generic EVM libraries or read-only receipt auditors.
+- **Decision:** Ship `lintSponsorSolidity` (static Block-STM & determinism analyzer), `SponsorRedTeamFuzzer` (8-vector zero-cost attack scorer), `GaslessCircuitBreaker`, `AgentSpendPolicy`, `quoteStablecoinGas`, and `prepareX402GaslessPayment` inside `talos` and expose them via `talos-mcp`.
+- **Consequences:** Covers the entire active gasless developer lifecycle from Solidity authoring to AI-agent production payments with zero overlap against post-mortem block auditors.

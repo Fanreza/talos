@@ -1,7 +1,8 @@
-# Technical Specification: `pharos-gasless-kit`
+# Technical Specification: `talos`
 
+**Repository:** `https://github.com/Fanreza/talos`  
 **Protocol Baseline:** Pharos Atlantic Testnet `v0.19.0` (Chain ID `688689`, Token `PROS`)  
-**Track:** Track 2 (Preflight Guard, Diagnostics, Security Fuzzer, Pool Monitor, Relayer Middleware & AI MCP Kit)  
+**Track:** Track 2 (Preflight Guard, Diagnostics, Security Fuzzer, Pool Monitor, AI Payments & MCP Kit)  
 **Spec References:** `PharosNetwork/pharos-proposal/proposals/sponsored_transaction.md`, `starter-kit v0.20.0`, `docs/SPONSOR_POLICY_NOTES.md`
 
 ---
@@ -100,6 +101,14 @@ flowchart TD
 - 6-point sponsor trust auditor & webhook pool watchdog.
 - Drop-in Express/HTTP relayer middleware with built-in `GaslessCircuitBreaker` support.
 
-### 3.11 `src/mcp/server.ts` (`pharos-0x53-mcp` Server)
-- Standard JSON-RPC 2.0 Model Context Protocol stdio server exposing 7 tools:
-  `pharos_audit_sponsor`, `pharos_preflight_0x53`, `pharos_route_sponsor`, `pharos_diagnose_tx`, `pharos_fuzz_sponsor`, `pharos_lint_sponsor_sol`, `pharos_scan_rescue`.
+### 3.11 `src/core/payments.ts` (AI `x402` Bridge, Stablecoin Quoter & AgentSpendPolicy)
+- `prepareX402GaslessPayment`: encodes ERC-20 `transfer(recipient, amount)` from an `x402` HTTP 402 payment challenge, runs 6-stage preflight, signs a type-`0x53` tx, and returns a base64 `X-PAYMENT` header.
+- `quoteStablecoinGas`: converts `gasLimit * maxFeePerGasWei` into 6-decimal USDC micro-units with configurable PROS/USD rate and sponsor markup bps.
+- `AgentSpendPolicy`: enforces per-session tx cap, per-session PROS spend cap, target/selector allowlists, and manual kill-switch via `asPolicyHook()`.
+
+### 3.12 `src/cli/index.ts` (`talos` CLI, 16 Commands)
+`report`, `doctor`, `diff`, `decode`, `cost-compare`, `quote-usdc`, `init`, `lint`, `fuzz`, `badge`, `audit`, `preflight`, `route`, `diagnose`, `reconcile`, `watch`.
+
+### 3.13 `src/mcp/server.ts` (`talos-mcp` Server, 8 MCP Tools)
+Standard JSON-RPC 2.0 Model Context Protocol stdio server exposing 8 tools:
+`pharos_audit_sponsor`, `pharos_preflight_0x53`, `pharos_route_sponsor`, `pharos_diagnose_tx`, `pharos_fuzz_sponsor`, `pharos_lint_sponsor_sol`, `pharos_quote_usdc`, `pharos_scan_rescue`.
