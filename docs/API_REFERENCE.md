@@ -1,6 +1,6 @@
-# API Reference: `tx53`
+# API Reference: `talos`
 
-Complete developer reference for every exported function, class, CLI command, middleware, and MCP tool in `tx53`.
+Complete developer reference for every exported function, class, CLI command, middleware, and MCP tool in `talos`.
 
 ```ts
 import {
@@ -49,9 +49,15 @@ import {
   // Relayer Middleware
   createSponsorGuardMiddleware,
 
+  // AI Payments, Stablecoin Quoter & Agent Guardrails
+  prepareX402GaslessPayment,
+  encodeX402TransferCalldata,
+  quoteStablecoinGas,
+  AgentSpendPolicy,
+
   // Network Constants & ABIs
   PHAROS_ATLANTIC,
-} from 'tx53';
+} from 'talos';
 ```
 
 ---
@@ -275,9 +281,46 @@ app.post(
 
 ---
 
-## 12. AI MCP Server (`pharos-0x53-mcp`)
+## 12. AI Payments (`x402 -> 0x53`), Stablecoin Quoter & AgentSpendPolicy
 
-Run via `npm run mcp` or `npx pharos-0x53-mcp`. Exposes 7 JSON-RPC 2.0 stdio tools:
+```ts
+// 1. Autonomous AI Agent Guardrail (tx cap, spend cap, allowlist, kill-switch)
+const policy = new AgentSpendPolicy({
+  maxTxPerSession: 10,
+  maxReserveWeiPerSession: ethers.parseEther('0.01'),
+  allowedTargets: [PHAROS_ATLANTIC.contracts.rescueVault],
+  allowedSelectors: ['0xa9059cbb'],
+});
+const preflight = new SponsorShieldPreflight(rpc, { policyHook: policy.asPolicyHook() });
+
+// 2. Convert HTTP 402 Payment Required into a 0-PROS gasless 0x53 ERC-20 transfer
+const x402 = await prepareX402GaslessPayment({
+  wallet,
+  preflight,
+  payer: PHAROS_ATLANTIC.contracts.faucetSponsor,
+  challenge: {
+    scheme: 'exact',
+    network: 'pharos-atlantic',
+    tokenAddress: PHAROS_ATLANTIC.contracts.rescueVault,
+    recipient: '0x1e2A30A3E7dcaD8816dAB6B9aaA8DDD8820DD7A9',
+    amountAtomic: 1_000_000n,
+  },
+});
+
+// 3. Quote gas reservation in 6-decimal USDC micro-units with sponsor surcharge
+const quote = quoteStablecoinGas({
+  gasLimit: 50_000n,
+  maxFeePerGasWei: ethers.parseUnits('2', 'gwei'),
+  prosPriceUsd: 0.5,
+  markupBps: 1000,
+});
+```
+
+---
+
+## 13. AI MCP Server (`talos-mcp`)
+
+Run via `npm run mcp` or `npx talos-mcp`. Exposes 8 JSON-RPC 2.0 stdio tools:
 
 | MCP Tool | Required Args | Purpose |
 | :--- | :--- | :--- |
@@ -285,6 +328,7 @@ Run via `npm run mcp` or `npx pharos-0x53-mcp`. Exposes 7 JSON-RPC 2.0 stdio too
 | `pharos_preflight_0x53` | `sender` | 6-stage preflight firewall + `2x baseFee` sizing |
 | `pharos_route_sponsor` | `sender` | Parallel multi-sponsor routing & failover |
 | `pharos_diagnose_tx` | `txHash` | 4-way fee attribution & compensation calculation |
-| `pharos_fuzz_sponsor` | *(optional)* `sponsorAddress` | 8-vector red-team security scorecard |
+| `pharos_fuzz_sponsor` | *(optional)* `sponsorAddress` | 8-vector red-team security scorecard (`A+` to `F`) |
 | `pharos_lint_sponsor_sol` | `soliditySource` | Static Block-STM & determinism Solidity linter |
+| `pharos_quote_usdc` | *(optional)* `gasLimit`, `maxFeeGwei` | Quote `0x53` gas fee in 6-decimal USDC micro-units |
 | `pharos_scan_rescue` | `walletAddress` | Live `PharosRescueVault` exposure & rescue check |
