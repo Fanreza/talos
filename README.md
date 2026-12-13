@@ -72,7 +72,7 @@ import {
 const policy = new AgentSpendPolicy({
   maxTxPerSession: 10,
   maxReserveWeiPerSession: ethers.parseEther('0.01'),
-  allowedTargets: [PHAROS_ATLANTIC.contracts.rescueVault],
+  allowedTargets: ['0x0000000000000000000000000000000000001234'],
 });
 
 const preflight = new SponsorShieldPreflight(
@@ -87,7 +87,7 @@ const x402 = await prepareX402GaslessPayment({
   challenge: {
     scheme: 'exact',
     network: 'pharos-atlantic',
-    tokenAddress: PHAROS_ATLANTIC.contracts.rescueVault,
+    tokenAddress: '0x0000000000000000000000000000000000001234',
     recipient: '0x1e2A30A3E7dcaD8816dAB6B9aaA8DDD8820DD7A9',
     amountAtomic: 1_000_000n,
   },
@@ -132,7 +132,7 @@ npx talos watch 0xfa219F1493D5ee63cEbC266327E40F0A299D431B          # SponsorReg
   }
 }
 ```
-Tools exposed: `pharos_audit_sponsor`, `pharos_preflight_0x53`, `pharos_route_sponsor`, `pharos_diagnose_tx`, `pharos_fuzz_sponsor`, `pharos_lint_sponsor_sol`, `pharos_quote_usdc`, and `pharos_scan_rescue`.
+Tools exposed: `pharos_audit_sponsor`, `pharos_preflight_0x53`, `pharos_route_sponsor`, `pharos_diagnose_tx`, `pharos_fuzz_sponsor`, `pharos_lint_sponsor_sol`, and `pharos_quote_usdc`.
 
 ### 5. GitHub Action & Edge Runtime Handler
 Use `talos` as a CI gate in any Pharos Solidity repository:
@@ -159,7 +159,6 @@ Full snapshots and fee attribution: **[SUBMISSION_PROOF.md](./SUBMISSION_PROOF.m
 | Case | Account | Classification | Tx Hash |
 | :--- | :--- | :--- | :--- |
 | **Control (`run(1)`)** | B | `SPONSORED_SUCCESS` (`0.0 PROS` sender delta, quota `0.01 -> 0.00950088`) | [`0x504cd21b...12c842f`](https://atlantic.pharosscan.xyz/tx/0x504cd21b9b9fdcb0e4ec11f96a92a8df7aad9c2fdf10000a11def800d12c842f) |
-| **Gasless `emergencyRevoke()`** | A | `SPONSORED_SUCCESS` (`allowance: UNLIMITED -> 0`, `0.0 PROS` sender delta) | [`0x72adf2f4...7b8f983c`](https://atlantic.pharosscan.xyz/tx/0x72adf2f4fab153c5aa074951eb56bb1a709db7ea1e4e2c8e2b3d23227b8f983c) |
 | **Zero-Quota Decline** | C | `SPONSOR_POLICY_DECLINED` (no `QuotaReserved`, sender paid `-0.000057224 PROS`) | [`0xd6b69b33...3bd4ce2`](https://atlantic.pharosscan.xyz/tx/0xd6b69b33fcd728bcc49fe3ea09b8c4ef033d5ecdbd4a1eca85eb493fe3bd4ce2) |
 | **Approved App-Revert** | A | `APPROVED_TARGET_REVERTED` (`QuotaReserved=0.0012 PROS`, ledger entry created) | [`0x3a5bd105...6d7b91e`](https://atlantic.pharosscan.xyz/tx/0x3a5bd105acd3e5762f566a4ec0b00d019c04a3cc2c78ae00084fbdfed6d7b91e) |
 | **Policy Boundary Check (`ChallengeSponsor`)** | - | `8/8` checks defended (`0 PROS` spent) | `talos fuzz` |
@@ -172,9 +171,8 @@ Full snapshots and fee attribution: **[SUBMISSION_PROOF.md](./SUBMISSION_PROOF.m
 - **[examples/](./examples/):** Runnable examples (`01-basic-gasless.ts`, `02-express-relayer.ts`, `03-x402-agent.ts`, `04-batch-parallel.ts`)
 - **[docs/API_REFERENCE.md](./docs/API_REFERENCE.md):** SDK, CLI, middleware, and MCP API reference
 - **[docs/SPEC.md](./docs/SPEC.md):** Protocol constants, architecture, and module specifications
-- **[docs/PRD.md](./docs/PRD.md)** & **[docs/ADR.md](./docs/ADR.md):** Requirements and architecture decision records
-- **[contracts/PharosRescueVault.sol](./contracts/PharosRescueVault.sol):** Deployed reference contract ([`0x080f...5DA8`](https://atlantic.pharosscan.xyz/address/0x080f823aa5D07217A3170C6Cc0915c8EaeD65DA8))
-- **[skills/pharos-rescue/SKILL.md](./skills/pharos-rescue/SKILL.md):** Agent skill definition
+- **[docs/ADR.md](./docs/ADR.md):** Architecture decision records
+- **[skills/talos/SKILL.md](./skills/talos/SKILL.md):** Agent skill definition
 - **[SUBMISSION_PROOF.md](./SUBMISSION_PROOF.md):** Receipts and fee-attribution write-up
 
 ## License

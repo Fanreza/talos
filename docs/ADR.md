@@ -66,8 +66,8 @@ This log captures key architectural decisions for `talos` (`https://github.com/F
 - **Status:** Accepted
 - **Date:** 2026-12-14
 - **Context:** Track 2 developer tools must install fast (`npm ci`), work deterministically in CI and reviewer environments, and integrate cleanly into `PharosNetwork/examples`.
-- **Decision:** Keep `talos` strictly lean with only `ethers` and `dotenv` as runtime dependencies, exposing a TypeScript SDK, 16-command CLI (`talos`), Express relayer middleware, and 8-tool MCP server (`talos-mcp`), paired with a deployed live reference contract (`PharosRescueVault`).
-- **Consequences:** Sub-2-second `npm test` (25 unit tests), instant `npm install github:Fanreza/talos`, and zero UI fragility during reviewer reproduction.
+- **Decision:** Keep `talos` strictly lean with only `ethers` and `dotenv` as runtime dependencies, exposing a TypeScript SDK, CLI (`talos`), Express/Fetch relayer middleware, and 7-tool MCP server (`talos-mcp`).
+- **Consequences:** Sub-2-second `npm test` (44 unit tests), instant `npm install github:Fanreza/talos`, and zero UI fragility during reviewer reproduction.
 
 ---
 

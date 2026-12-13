@@ -19,7 +19,6 @@
 | `ReferenceApp` | `0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983` (`run(uint256)`) |
 | `FaucetSponsor` | `0x0873E89858D3B08da1B7Bd63a8846a12FfdB1356` |
 | `TargetedSponsor` | `0x78e4F60a08118F57b63f063bAC296cC38a4adA66` |
-| `PharosRescueVault` (Live Example) | `0x080f823aa5D07217A3170C6Cc0915c8EaeD65DA8` |
 | Sponsored Tx Type | `0x53` (EIP-2718, 14-field RLP payload) |
 | `ISponsor.willPay` Selector | `0x1e0cf379` |
 
@@ -111,4 +110,4 @@ flowchart TD
 
 ### 3.13 `src/mcp/server.ts` (`talos-mcp` Server, 8 MCP Tools)
 Standard JSON-RPC 2.0 Model Context Protocol stdio server exposing 8 tools:
-`pharos_audit_sponsor`, `pharos_preflight_0x53`, `pharos_route_sponsor`, `pharos_diagnose_tx`, `pharos_fuzz_sponsor`, `pharos_lint_sponsor_sol`, `pharos_quote_usdc`, `pharos_scan_rescue`.
+`pharos_audit_sponsor`, `pharos_preflight_0x53`, `pharos_route_sponsor`, `pharos_diagnose_tx`, `pharos_fuzz_sponsor`, `pharos_lint_sponsor_sol`, `pharos_quote_usdc`.

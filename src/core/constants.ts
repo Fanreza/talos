@@ -12,7 +12,6 @@ export const PHAROS_ATLANTIC = {
     referenceApp: '0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983',
     faucetSponsor: '0x0873E89858D3B08da1B7Bd63a8846a12FfdB1356',
     targetedSponsor: '0x78e4F60a08118F57b63f063bAC296cC38a4adA66',
-    rescueVault: '0x080f823aa5D07217A3170C6Cc0915c8EaeD65DA8',
   },
   // Calibrated to Atlantic v0.19.0 water level: ~200 PROS at 10 gwei, ~400 PROS at 20 gwei
   waterLevelGasUnits: 20_000_000_000n,
@@ -65,16 +64,6 @@ export const CHALLENGE_SPONSOR_ABI = [
 
 export const REFERENCE_APP_ABI = [
   'function run(uint256 n) external returns (uint256)',
-];
-
-export const RESCUE_VAULT_ABI = [
-  'function balanceOf(address account) view returns (uint256)',
-  'function allowance(address owner, address spender) view returns (uint256)',
-  'function rescueCount(address account) view returns (uint256)',
-  'function getRescueProfile(address account, address suspectedSpender) view returns (uint256 tokenBalance, uint256 exposedAllowance, uint256 rescuesUsed, uint256 rescuesRemaining, address flaggedSpender)',
-  'function simulateCompromise(address attacker) external',
-  'function emergencyRevoke(address attacker) external returns (bool)',
-  'function rescueTransfer(address safeVault, uint256 amount) external returns (bool)',
 ];
 
 export const PRE_INCLUSION_RPC_ERRORS: Record<string, { code: string; remediation: string }> = {

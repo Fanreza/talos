@@ -7,7 +7,6 @@ import { ethers } from 'ethers';
 import {
   PHAROS_ATLANTIC,
   REFERENCE_APP_ABI,
-  RESCUE_VAULT_ABI,
   PharosRpcClient,
   SponsorShieldPreflight,
   MultiSponsorRouter,
@@ -21,8 +20,6 @@ import {
 import { TALOS_TOOLS } from './tools.js';
 
 const refIface = new ethers.Interface(REFERENCE_APP_ABI);
-const rescueIface = new ethers.Interface(RESCUE_VAULT_ABI);
-const ATTACKER_DEMO = '0x000000000000000000000000000000000000dEaD';
 
 const RPC_URL = process.env.PHAROS_RPC_URL ?? PHAROS_ATLANTIC.defaultRpcUrl;
 const rpc = new PharosRpcClient(RPC_URL);
@@ -86,34 +83,6 @@ async function handleToolCall(name: string, args: Record<string, unknown>): Prom
     });
   }
 
-  if (name === 'pharos_scan_rescue') {
-    const wallet = ethers.getAddress(String(args.walletAddress));
-    const [nonceHex, balHex, raw] = await Promise.all([
-      rpc.call<string>('eth_getTransactionCount', [wallet, 'latest']),
-      rpc.call<string>('eth_getBalance', [wallet, 'latest']),
-      rpc.call<string>('eth_call', [
-        {
-          to: PHAROS_ATLANTIC.contracts.rescueVault,
-          data: rescueIface.encodeFunctionData('getRescueProfile', [wallet, ATTACKER_DEMO]),
-        },
-        'latest',
-      ]),
-    ]);
-    const decoded = rescueIface.decodeFunctionResult('getRescueProfile', raw);
-    const exposedAllowance = BigInt(decoded[1]);
-    return {
-      wallet,
-      rescueVault: PHAROS_ATLANTIC.contracts.rescueVault,
-      activated: BigInt(nonceHex) > 0n || BigInt(balHex) > 0n,
-      nativeBalancePros: ethers.formatEther(BigInt(balHex)),
-      tokenBalancePrUsd: ethers.formatEther(BigInt(decoded[0])),
-      exposedAllowance: exposedAllowance === ethers.MaxUint256 ? 'UNLIMITED' : ethers.formatEther(exposedAllowance),
-      rescuesUsed: BigInt(decoded[2]).toString(),
-      rescuesRemaining: BigInt(decoded[3]).toString(),
-      gaslessRevokeReady: exposedAllowance > 0n,
-    };
-  }
-
   throw new Error(`Unknown MCP tool: ${name}`);
 }
 
@@ -145,7 +114,7 @@ rl.on('line', async (line) => {
       sendResponse(req.id, {
         protocolVersion: '2024-11-05',
         capabilities: { tools: {} },
-        serverInfo: { name: 'talos-mcp', version: '1.0.0' },
+        serverInfo: { name: 'talos-mcp', version: '1.4.0' },
       });
       return;
     }

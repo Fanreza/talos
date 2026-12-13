@@ -298,7 +298,7 @@ app.post(
 const policy = new AgentSpendPolicy({
   maxTxPerSession: 10,
   maxReserveWeiPerSession: ethers.parseEther('0.01'),
-  allowedTargets: [PHAROS_ATLANTIC.contracts.rescueVault],
+  allowedTargets: ['0x0000000000000000000000000000000000001234'],
   allowedSelectors: ['0xa9059cbb'],
 });
 const preflight = new SponsorShieldPreflight(rpc, { policyHook: policy.asPolicyHook() });
@@ -311,7 +311,7 @@ const x402 = await prepareX402GaslessPayment({
   challenge: {
     scheme: 'exact',
     network: 'pharos-atlantic',
-    tokenAddress: PHAROS_ATLANTIC.contracts.rescueVault,
+    tokenAddress: '0x0000000000000000000000000000000000001234',
     recipient: '0x1e2A30A3E7dcaD8816dAB6B9aaA8DDD8820DD7A9',
     amountAtomic: 1_000_000n,
   },
@@ -330,7 +330,7 @@ const quote = quoteStablecoinGas({
 
 ## 13. AI MCP Server (`talos-mcp`)
 
-Run via `npm run mcp` or `npx talos-mcp`. Exposes 8 JSON-RPC 2.0 stdio tools:
+Run via `npm run mcp` or `npx talos-mcp`. Exposes 7 JSON-RPC 2.0 stdio tools:
 
 | MCP Tool | Required Args | Purpose |
 | :--- | :--- | :--- |
@@ -341,7 +341,6 @@ Run via `npm run mcp` or `npx talos-mcp`. Exposes 8 JSON-RPC 2.0 stdio tools:
 | `pharos_fuzz_sponsor` | *(optional)* `sponsorAddress` | 8-vector red-team security scorecard (`A+` to `F`) |
 | `pharos_lint_sponsor_sol` | `soliditySource` | Static Block-STM & determinism Solidity linter |
 | `pharos_quote_usdc` | *(optional)* `gasLimit`, `maxFeeGwei` | Quote `0x53` gas fee in 6-decimal USDC micro-units |
-| `pharos_scan_rescue` | `walletAddress` | Live `PharosRescueVault` exposure & rescue check |
 
 ---
 

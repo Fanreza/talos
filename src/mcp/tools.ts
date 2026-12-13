@@ -101,18 +101,6 @@ export const TALOS_TOOLS: TalosToolDefinition[] = [
       },
     },
   },
-  {
-    name: 'pharos_scan_rescue',
-    description:
-      'Scan a wallet on PharosRescueVault (0x080f...5DA8) for exposed approvals, stranded prUSD balance, activation status, and 0-PROS gasless rescue readiness.',
-    inputSchema: {
-      type: 'object',
-      required: ['walletAddress'],
-      properties: {
-        walletAddress: { type: 'string', description: 'Wallet address to scan' },
-      },
-    },
-  },
 ];
 
 export type ToolExportFormat = 'mcp' | 'openai' | 'anthropic';

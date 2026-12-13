@@ -82,15 +82,3 @@
 1. **Sponsored Success (Control B):** Sponsor covers gas via `SponsorRegistry`; `QuotaReserved` log is emitted; sender balance delta is `0 PROS`.
 2. **Sponsor Policy Decline (Boundary 3, Account C):** Included on-chain with `status: 0x0`, **zero** `QuotaReserved` log, sponsor budget unchanged, and **sender pays its own gas**.
 3. **Approved App-Revert (Boundary 4, Account A):** Included on-chain with `status: 0x0`, **`QuotaReserved` log IS emitted**, sponsor budget decreases by `gasLimit * maxFeePerGas`, and sponsor settles `gasUsed * effectiveGasPrice`. Running `SponsorShieldPreflight` beforehand (Boundary 1A) prevents this burn completely, and `buildCompensationLedger` computes the exact off-chain compensation amount if an unguarded revert occurs.
-
----
-
-## 5. Live End-to-End Zero-Gas Rescue Proof (`PharosRescueVault` on Atlantic)
-
-To prove the full consumer rescue workflow live on-chain (not simulated against `ReferenceApp`), `contracts/PharosRescueVault.sol` was deployed to Pharos Atlantic Testnet and verified with a live 0-PROS gasless `emergencyRevoke()` via `FaucetSponsor`:
-
-- **Deployed Contract (`PharosRescueVault`):** [`0x080f823aa5D07217A3170C6Cc0915c8EaeD65DA8`](https://atlantic.pharosscan.xyz/address/0x080f823aa5D07217A3170C6Cc0915c8EaeD65DA8)
-- **Deploy Tx:** [`0x37e501ad684bc6992ccce5a0ea9e1a0c4d6d8d0b41e715ac9fa1c6fd6cc56bd4`](https://atlantic.pharosscan.xyz/tx/0x37e501ad684bc6992ccce5a0ea9e1a0c4d6d8d0b41e715ac9fa1c6fd6cc56bd4)
-- **Live 0-PROS Gasless `0x53` `emergencyRevoke(0x0000...dEaD)`:** [`0x72adf2f4fab153c5aa074951eb56bb1a709db7ea1e4e2c8e2b3d23227b8f983c`](https://atlantic.pharosscan.xyz/tx/0x72adf2f4fab153c5aa074951eb56bb1a709db7ea1e4e2c8e2b3d23227b8f983c)
-- **Result:** On-chain `allowance(victim, attacker)` dropped from **`UNLIMITED (2^256 - 1)` -> `0`**, `rescueCount` incremented to `1`, `classification = SPONSORED_SUCCESS` (`gasUsed = 69,334`), and **victim native balance delta = `0.0 PROS`**.
-- **Raw Evidence:** `evidence/rescue-vault-deployment.json`

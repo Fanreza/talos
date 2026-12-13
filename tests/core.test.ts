@@ -549,7 +549,7 @@ describe('7. AI Agent Payments (x402 -> 0x53), Stablecoin Quoter & AgentSpendPol
       challenge: {
         scheme: 'exact',
         network: 'pharos-atlantic',
-        tokenAddress: PHAROS_ATLANTIC.contracts.rescueVault,
+        tokenAddress: '0x0000000000000000000000000000000000001234',
         recipient: '0x1e2A30A3E7dcaD8816dAB6B9aaA8DDD8820DD7A9',
         amountAtomic: 1_000_000n,
       },
@@ -911,15 +911,15 @@ describe('10. v1.3 Ecosystem Integrations (Fetch Handler, Directory Linter, Tool
     }
   });
 
-  it('exports all 8 tool definitions in OpenAI, Anthropic, and MCP schemas', () => {
+  it('exports all 7 tool definitions in OpenAI, Anthropic, and MCP schemas', () => {
     const openai = exportToolSchemas('openai') as Array<{ type: string; function: { name: string } }>;
     const anthropic = exportToolSchemas('anthropic') as Array<{ name: string; input_schema: unknown }>;
     const mcp = exportToolSchemas('mcp') as Array<{ name: string; inputSchema: unknown }>;
-    expect(openai.length).toBe(8);
+    expect(openai.length).toBe(7);
     expect(openai[0].type).toBe('function');
-    expect(anthropic.length).toBe(8);
+    expect(anthropic.length).toBe(7);
     expect(anthropic[0].input_schema).toBeTruthy();
-    expect(mcp.length).toBe(8);
+    expect(mcp.length).toBe(7);
   });
 });
 

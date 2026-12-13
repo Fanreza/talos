@@ -82,9 +82,6 @@ async function runDoctor(rpc: PharosRpcClient): Promise<void> {
     { label: 'TargetedSponsor', addr: PHAROS_ATLANTIC.contracts.targetedSponsor },
   ];
 
-  const rescueCode = await rpc.call<string>('eth_getCode', [PHAROS_ATLANTIC.contracts.rescueVault, 'latest']);
-  const rescueBytes = rescueCode && rescueCode.length > 2 ? (rescueCode.length - 2) / 2 : 0;
-
   if (hasFlag('--json')) {
     const sponsorStates = await Promise.all(
       sponsors.map(async (s) => {
@@ -110,7 +107,6 @@ async function runDoctor(rpc: PharosRpcClient): Promise<void> {
       gasPriceGwei,
       baseFeeGwei,
       sponsors: sponsorStates,
-      rescueVaultBytes: rescueBytes,
     });
     return;
   }
@@ -129,8 +125,7 @@ async function runDoctor(rpc: PharosRpcClient): Promise<void> {
       `${tag} ${s.label.padEnd(16)} locked=${locked} PROS | cap=${cap} gwei | exit=${rep.registry.isExiting ? 'YES' : 'no'} | runway=~${rep.estimatedTxRunway.toLocaleString()} txs`
     );
   }
-
-  console.log(`${rescueBytes > 0 ? colorPass('[PASS]') : colorWarn('[WARN]')} RescueVault     ${PHAROS_ATLANTIC.contracts.rescueVault} (${rescueBytes} bytes live)\n`);
+  console.log('');
 }
 
 function runCostCompare(): void {

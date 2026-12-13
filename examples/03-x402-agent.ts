@@ -16,7 +16,7 @@ const rpc = new PharosRpcClient(PHAROS_ATLANTIC.defaultRpcUrl);
 const policy = new AgentSpendPolicy({
   maxTxPerSession: 10,
   maxReserveWeiPerSession: ethers.parseEther('0.01'),
-  allowedTargets: [PHAROS_ATLANTIC.contracts.rescueVault],
+  allowedTargets: ['0x0000000000000000000000000000000000001234'],
 });
 
 const preflight = new SponsorShieldPreflight(rpc, {
@@ -30,7 +30,7 @@ const payment = await prepareX402GaslessPayment({
   challenge: {
     scheme: 'exact',
     network: 'pharos-atlantic',
-    tokenAddress: PHAROS_ATLANTIC.contracts.rescueVault,
+    tokenAddress: '0x0000000000000000000000000000000000001234',
     recipient: '0x1e2A30A3E7dcaD8816dAB6B9aaA8DDD8820DD7A9',
     amountAtomic: 1_000_000n,
   },
