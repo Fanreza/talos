@@ -1,0 +1,33 @@
+name: 'talos Sponsor Policy Gate'
+description: 'Lint Pharos willPay Solidity contracts for Block-STM parallelism and determinism, with optional live policy fuzzing.'
+inputs:
+  path:
+    description: 'Path to a Solidity sponsor contract file or directory (e.g. contracts/)'
+    required: false
+    default: 'contracts'
+  sponsor-address:
+    description: 'Optional deployed sponsor address on Pharos Atlantic to run 8-case dry-run policy checks'
+    required: false
+    default: ''
+  rpc-url:
+    description: 'Pharos RPC URL'
+    required: false
+    default: 'https://atlantic.dplabs-internal.com'
+runs:
+  using: 'composite'
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - name: Build talos
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: npm ci --no-audit --no-fund && npm run build
+    - name: Lint willPay contracts
+      shell: bash
+      run: node "${{ github.action_path }}/dist/cli/index.js" lint "${{ inputs.path }}"
+    - name: Fuzz deployed sponsor (optional)
+      if: ${{ inputs.sponsor-address != '' }}
+      shell: bash
+      run: node "${{ github.action_path }}/dist/cli/index.js" fuzz "${{ inputs.sponsor-address }}" --rpc "${{ inputs.rpc-url }}"

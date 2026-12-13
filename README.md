@@ -104,7 +104,8 @@ npx talos cost-compare                                             # Gas reserva
 npx talos quote-usdc --gas 50000 --gwei 2                          # Estimate gas cost in USDC micro-units
 npx talos init my-talos-app                                        # Generate starter project files
 npx talos scaffold-sponsor MySponsor.sol                           # Generate parallel-safe ISponsor contract
-npx talos lint path/to/MySponsor.sol                               # Static Block-STM & determinism linter
+npx talos lint contracts/                                          # Static Block-STM & determinism linter (file or folder)
+npx talos export-tools --format openai                             # Export 8 tool schemas (openai | anthropic | mcp)
 npx talos fuzz 0xfa219F1493D5ee63cEbC266327E40F0A299D431B          # 8-case dry-run policy boundary check
 npx talos diff <txHashA> <txHashB>                                 # Side-by-side 0x53 transaction comparison
 npx talos decode <raw0x53Hex>                                      # Offline 14-field 0x53 envelope decoder
@@ -132,6 +133,15 @@ npx talos watch 0xfa219F1493D5ee63cEbC266327E40F0A299D431B          # SponsorReg
 }
 ```
 Tools exposed: `pharos_audit_sponsor`, `pharos_preflight_0x53`, `pharos_route_sponsor`, `pharos_diagnose_tx`, `pharos_fuzz_sponsor`, `pharos_lint_sponsor_sol`, `pharos_quote_usdc`, and `pharos_scan_rescue`.
+
+### 5. GitHub Action & Edge Runtime Handler
+Use `talos` as a CI gate in any Pharos Solidity repository:
+```yaml
+- uses: Fanreza/talos@v1.3.0
+  with:
+    path: contracts/
+```
+For Next.js App Router, Hono, Cloudflare Workers, Bun, or Deno, use `createFetchSponsorGuardHandler({ preflight, candidates, circuitBreaker })` (standard `Request -> Response`).
 
 ---
 

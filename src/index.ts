@@ -24,3 +24,5 @@ export * from './core/scaffold.js';
 export * from './core/observability.js';
 export * from './core/client.js';
 export * from './middleware/express.js';
+export * from './middleware/fetch.js';
+export * from './mcp/tools.js';

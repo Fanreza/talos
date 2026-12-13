@@ -1,6 +1,9 @@
 // Static Solidity Linter for Pharos willPay(PaymentContext) & Block-STM Parallelism Rules
 // Enforces SPONSOR_POLICY_NOTES.md before deploying a sponsor contract
 
+import fs from 'node:fs';
+import path from 'node:path';
+
 export interface LintFinding {
   ruleId: string;
   severity: 'ERROR' | 'WARN';
@@ -160,5 +163,49 @@ export function lintSponsorSolidity(source: string, filePath = '<inline>.sol'): 
     passed: errorCount === 0,
     grade,
     findings,
+  };
+}
+
+export interface DirectoryLintReport {
+  rootDir: string;
+  scannedSolFiles: number;
+  sponsorFilesFound: number;
+  passed: boolean;
+  reports: SponsorLintReport[];
+}
+
+function collectSolFiles(dir: string, out: string[] = []): string[] {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name === 'lib' || entry.name.startsWith('.')) {
+      continue;
+    }
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      collectSolFiles(full, out);
+    } else if (entry.isFile() && entry.name.endsWith('.sol')) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+export function lintSponsorDirectory(dirPath: string): DirectoryLintReport {
+  const solFiles = collectSolFiles(dirPath);
+  const reports: SponsorLintReport[] = [];
+
+  for (const file of solFiles) {
+    const src = fs.readFileSync(file, 'utf8');
+    // Only lint contracts that define an actual willPay implementation body
+    if (/function\s+willPay\s*\([^)]*\)[^{;]*\{/.test(stripComments(src))) {
+      reports.push(lintSponsorSolidity(src, file));
+    }
+  }
+
+  return {
+    rootDir: dirPath,
+    scannedSolFiles: solFiles.length,
+    sponsorFilesFound: reports.length,
+    passed: reports.every((r) => r.passed),
+    reports,
   };
 }

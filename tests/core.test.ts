@@ -23,6 +23,7 @@ import {
   GaslessCircuitBreaker,
   SponsorRedTeamFuzzer,
   lintSponsorSolidity,
+  lintSponsorDirectory,
   createDefaultVoucherDomain,
   signGaslessVoucher,
   verifyGaslessVoucher,
@@ -45,6 +46,8 @@ import {
   analyzeConcurrencyOrder,
   scanSponsorBlocks,
   createSponsorGuardMiddleware,
+  createFetchSponsorGuardHandler,
+  exportToolSchemas,
   PHAROS_ATLANTIC,
   CHALLENGE_SPONSOR_ABI,
   SPONSOR_REGISTRY_ABI,
@@ -859,6 +862,63 @@ describe('9. v1.2 Spec-Complete EOA Payer, EIP-1193 Adapter, Metrics & Concurren
     const summary = await scanSponsorBlocks(rangeRpc, PHAROS_ATLANTIC.contracts.challengeSponsor, 500, 520);
     expect(summary.activeBlocks).toBe(1);
     expect(summary.totalReservedWei).toBe(500_000_000_000_000n);
+  });
+});
+
+describe('10. v1.3 Ecosystem Integrations (Fetch Handler, Directory Linter, Tool Schema Export)', () => {
+  const sender = '0x25fB52EE1942a3EfEF1732C8125ef953bc475B46';
+  const sponsor = PHAROS_ATLANTIC.contracts.challengeSponsor;
+  const target = PHAROS_ATLANTIC.contracts.referenceApp;
+
+  it('approves valid tx (HTTP 200) and blocks revert (HTTP 422) in Web Standard Fetch handler', async () => {
+    const okHandler = createFetchSponsorGuardHandler({
+      preflight: new SponsorShieldPreflight(createMockRpc({})),
+    });
+    const okRes = await okHandler(
+      new Request('https://relayer.local/relay', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ sender, payer: sponsor, to: target, data: '0xa444f5e9' }),
+      })
+    );
+    expect(okRes.status).toBe(200);
+
+    const badHandler = createFetchSponsorGuardHandler({
+      preflight: new SponsorShieldPreflight(createMockRpc({ simReverts: true })),
+    });
+    const badRes = await badHandler(
+      new Request('https://relayer.local/relay', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ sender, payer: sponsor, to: target, data: '0xa444f5e9' }),
+      })
+    );
+    expect(badRes.status).toBe(422);
+  });
+
+  it('recursively scans a Solidity directory via lintSponsorDirectory', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'talos-lint-dir-'));
+    try {
+      fs.writeFileSync(path.join(tmpDir, 'GoodSponsor.sol'), generateParallelSafeSponsorSol('GoodSponsor'), 'utf8');
+      fs.writeFileSync(path.join(tmpDir, 'Helper.sol'), 'contract Helper { uint256 x; }', 'utf8');
+      const rep = lintSponsorDirectory(tmpDir);
+      expect(rep.scannedSolFiles).toBe(2);
+      expect(rep.sponsorFilesFound).toBe(1);
+      expect(rep.passed).toBe(true);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('exports all 8 tool definitions in OpenAI, Anthropic, and MCP schemas', () => {
+    const openai = exportToolSchemas('openai') as Array<{ type: string; function: { name: string } }>;
+    const anthropic = exportToolSchemas('anthropic') as Array<{ name: string; input_schema: unknown }>;
+    const mcp = exportToolSchemas('mcp') as Array<{ name: string; inputSchema: unknown }>;
+    expect(openai.length).toBe(8);
+    expect(openai[0].type).toBe('function');
+    expect(anthropic.length).toBe(8);
+    expect(anthropic[0].input_schema).toBeTruthy();
+    expect(mcp.length).toBe(8);
   });
 });
 

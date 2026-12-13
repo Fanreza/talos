@@ -18,6 +18,7 @@ import {
   PoolWatchdog,
   SponsorRedTeamFuzzer,
   lintSponsorSolidity,
+  lintSponsorDirectory,
   decodeSponsoredTransaction,
   decodeVoucherPayerData,
   quoteStablecoinGas,
@@ -25,6 +26,7 @@ import {
   scanSponsorBlocks,
   formatPrometheusMetrics,
   analyzeConcurrencyOrder,
+  exportToolSchemas,
   REFERENCE_APP_ABI,
 } from '../index.js';
 
@@ -343,12 +345,28 @@ async function main(): Promise<void> {
   }
 
   if (cmd === 'lint') {
-    const filePath = process.argv[3];
-    if (!filePath) throw new Error('Usage: talos lint <path/to/Sponsor.sol>');
-    const source = fs.readFileSync(filePath, 'utf8');
-    const report = lintSponsorSolidity(source, filePath);
-    jsonOut(report);
-    if (!report.passed) process.exit(1);
+    const targetPath = process.argv[3];
+    if (!targetPath) throw new Error('Usage: talos lint <Sponsor.sol | contracts/>');
+    const stat = fs.statSync(targetPath);
+    if (stat.isDirectory()) {
+      const report = lintSponsorDirectory(targetPath);
+      jsonOut(report);
+      if (!report.passed) process.exit(1);
+    } else {
+      const source = fs.readFileSync(targetPath, 'utf8');
+      const report = lintSponsorSolidity(source, targetPath);
+      jsonOut(report);
+      if (!report.passed) process.exit(1);
+    }
+    return;
+  }
+
+  if (cmd === 'export-tools') {
+    const fmt = (getArg('--format') ?? 'openai') as 'openai' | 'anthropic' | 'mcp';
+    if (!['openai', 'anthropic', 'mcp'].includes(fmt)) {
+      throw new Error('Usage: talos export-tools --format openai|anthropic|mcp');
+    }
+    jsonOut(exportToolSchemas(fmt));
     return;
   }
 
@@ -457,7 +475,8 @@ Commands:
   talos quote-usdc [--gas 50000 --gwei 2]    Quote type-0x53 gas fee in USDC micro-units
   talos init [dir]                           Scaffold a ready-to-run talos + MCP starter project
   talos scaffold-sponsor [Name.sol]          Generate a Block-STM parallel-safe ISponsor contract
-  talos lint <Sponsor.sol>                   Static Block-STM & determinism Solidity linter
+  talos lint <Sponsor.sol | dir/>            Static Block-STM & determinism linter (file or folder)
+  talos export-tools --format openai|anthropic|mcp  Export 8 tool schemas for AI frameworks
   talos fuzz [sponsorAddr]                   8-vector red-team security fuzzer (0 PROS, A+ to F)
   talos badge [sponsorAddr]                  Generate Shields.io Markdown security badge
   talos audit [sponsorAddr]                  6-point SponsorRegistry & tx-runway trust audit
