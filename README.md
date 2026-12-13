@@ -103,6 +103,7 @@ npx talos report 0xfa219F1493D5ee63cEbC266327E40F0A299D431B        # Combined va
 npx talos cost-compare                                             # Gas reservation vs settlement comparison
 npx talos quote-usdc --gas 50000 --gwei 2                          # Estimate gas cost in USDC micro-units
 npx talos init my-talos-app                                        # Generate starter project files
+npx talos scaffold-sponsor MySponsor.sol                           # Generate parallel-safe ISponsor contract
 npx talos lint path/to/MySponsor.sol                               # Static Block-STM & determinism linter
 npx talos fuzz 0xfa219F1493D5ee63cEbC266327E40F0A299D431B          # 8-case dry-run policy boundary check
 npx talos diff <txHashA> <txHashB>                                 # Side-by-side 0x53 transaction comparison
@@ -155,6 +156,7 @@ Full snapshots and fee attribution: **[SUBMISSION_PROOF.md](./SUBMISSION_PROOF.m
 
 ## Documentation
 
+- **[examples/](./examples/):** Runnable examples (`01-basic-gasless.ts`, `02-express-relayer.ts`, `03-x402-agent.ts`, `04-batch-parallel.ts`)
 - **[docs/API_REFERENCE.md](./docs/API_REFERENCE.md):** SDK, CLI, middleware, and MCP API reference
 - **[docs/SPEC.md](./docs/SPEC.md):** Protocol constants, architecture, and module specifications
 - **[docs/PRD.md](./docs/PRD.md)** & **[docs/ADR.md](./docs/ADR.md):** Requirements and architecture decision records

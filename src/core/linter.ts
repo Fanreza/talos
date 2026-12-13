@@ -17,7 +17,7 @@ export interface SponsorLintReport {
 }
 
 function extractWillPayBody(source: string): string | null {
-  const match = /function\s+willPay\s*\([^)]*\)[^{]*\{/.exec(source);
+  const match = /function\s+willPay\s*\([^)]*\)[^{;]*\{/.exec(source);
   if (!match) return null;
   let depth = 1;
   let idx = match.index + match[0].length;

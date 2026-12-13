@@ -44,7 +44,17 @@ import {
 
   // RPC & Offline Replay
   PharosRpcClient,
+  MultiRpcClient,
   CachingRpcClient,
+
+  // Lifecycle, Vault Admin, Policy & Scaffold
+  SponsoredNonceManager,
+  replaceSponsoredTx,
+  waitForSponsoredReceipt,
+  SponsorVaultManager,
+  loadPolicyFile,
+  createDeclarativePolicyHook,
+  generateParallelSafeSponsorSol,
 
   // Relayer Middleware
   createSponsorGuardMiddleware,
@@ -332,3 +342,30 @@ Run via `npm run mcp` or `npx talos-mcp`. Exposes 8 JSON-RPC 2.0 stdio tools:
 | `pharos_lint_sponsor_sol` | `soliditySource` | Static Block-STM & determinism Solidity linter |
 | `pharos_quote_usdc` | *(optional)* `gasLimit`, `maxFeeGwei` | Quote `0x53` gas fee in 6-decimal USDC micro-units |
 | `pharos_scan_rescue` | `walletAddress` | Live `PharosRescueVault` exposure & rescue check |
+
+---
+
+## 14. Production Lifecycle, Multi-RPC Failover, Vault Admin & Declarative Policies
+
+```ts
+// Multi-endpoint RPC failover
+const rpc = new MultiRpcClient([process.env.ZAN_RPC_URL!, PHAROS_ATLANTIC.defaultRpcUrl]);
+
+// Collision-free local nonce queue
+const nonces = new SponsoredNonceManager(rpc);
+const nonce = await nonces.acquire(wallet.address);
+
+// Replace-by-fee (+20% bump clamped to payer maxGasPriceOf)
+const bumped = await replaceSponsoredTx(rpc, wallet, raw0x53Hex, { feeBumpPercent: 20, broadcast: true });
+
+// Wait for confirmation + automatic ReceiptForensics
+const result = await waitForSponsoredReceipt(rpc, bumped.broadcastedHash!, { timeoutMs: 60_000 });
+
+// SponsorRegistry admin calldata & top-up recommendation
+const vault = new SponsorVaultManager();
+const topUp = vault.calculateTopUp(registryState, ethers.parseEther('25'));
+const lockTx = vault.encodeLockFor(sponsorAddr, topUp.recommendedTopUpWei);
+
+// Declarative JSON policy file (`talos.policy.json`)
+const hook = createDeclarativePolicyHook(loadPolicyFile('./talos.policy.json'));
+```

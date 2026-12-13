@@ -109,3 +109,38 @@ export class PharosRpcClient implements RpcClient {
     }
   }
 }
+
+// Multi-Endpoint Failover RPC Client (ZAN -> Alchemy -> Public Atlantic)
+export class MultiRpcClient implements RpcClient {
+  public readonly url: string;
+  private readonly clients: RpcClient[];
+  private activeIndex = 0;
+
+  constructor(clientsOrUrls: Array<string | RpcClient>) {
+    if (clientsOrUrls.length === 0) {
+      throw new Error('MultiRpcClient requires at least one RPC endpoint.');
+    }
+    this.clients = clientsOrUrls.map((c) => (typeof c === 'string' ? new PharosRpcClient(c) : c));
+    this.url = this.clients[0].url;
+  }
+
+  getActiveUrl(): string {
+    return this.clients[this.activeIndex].url;
+  }
+
+  async call<T = unknown>(method: string, params: unknown[] = []): Promise<T> {
+    let lastError: unknown;
+    for (let i = 0; i < this.clients.length; i++) {
+      const idx = (this.activeIndex + i) % this.clients.length;
+      try {
+        const result = await this.clients[idx].call<T>(method, params);
+        this.activeIndex = idx;
+        return result;
+      } catch (err) {
+        lastError = err;
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error(String(lastError));
+  }
+}
+

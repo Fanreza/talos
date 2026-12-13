@@ -21,6 +21,7 @@ import {
   decodeSponsoredTransaction,
   decodeVoucherPayerData,
   quoteStablecoinGas,
+  generateParallelSafeSponsorSol,
   REFERENCE_APP_ABI,
 } from '../index.js';
 
@@ -287,6 +288,15 @@ async function main(): Promise<void> {
     return;
   }
 
+  if (cmd === 'scaffold-sponsor') {
+    const outFile = process.argv[3] ?? 'ParallelQuotaSponsor.sol';
+    const contractName = path.basename(outFile, '.sol');
+    const sol = generateParallelSafeSponsorSol(contractName);
+    fs.writeFileSync(path.resolve(process.cwd(), outFile), sol, 'utf8');
+    console.log(`Generated parallel-safe ISponsor contract: ${outFile}`);
+    return;
+  }
+
   if (cmd === 'decode') {
     const raw = process.argv[3];
     if (!raw) throw new Error('Usage: talos decode <0x53_raw_tx_hex>');
@@ -418,6 +428,7 @@ Commands:
   talos cost-compare                         Quota efficiency & griefing cost-to-drain benchmark
   talos quote-usdc [--gas 50000 --gwei 2]    Quote type-0x53 gas fee in USDC micro-units
   talos init [dir]                           Scaffold a ready-to-run talos + MCP starter project
+  talos scaffold-sponsor [Name.sol]          Generate a Block-STM parallel-safe ISponsor contract
   talos lint <Sponsor.sol>                   Static Block-STM & determinism Solidity linter
   talos fuzz [sponsorAddr]                   8-vector red-team security fuzzer (0 PROS, A+ to F)
   talos badge [sponsorAddr]                  Generate Shields.io Markdown security badge
