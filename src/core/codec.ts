@@ -5,6 +5,27 @@ import { ethers } from 'ethers';
 import { PAYER_AUTH_MAGIC, TX_TYPE_SPONSORED } from './constants.js';
 import type { AccessListEntry, DecodedSponsoredTx, SignedSponsoredTx, SponsoredTxParams } from './types.js';
 
+const MAX_UINT64 = (1n << 64n) - 1n;
+const SECP256K1_N = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
+const SECP256K1_HALF_N = SECP256K1_N >> 1n;
+
+function assertUint64(value: bigint, field: string): void {
+  if (value < 0n || value > MAX_UINT64) {
+    throw new Error(`Field '${field}' out of uint64 bounds: ${value}`);
+  }
+}
+
+function assertLowSEcdsa(rHex: string, sHex: string, label: string): void {
+  const r = BigInt(rHex);
+  const s = BigInt(sHex);
+  if (r <= 0n || r >= SECP256K1_N) {
+    throw new Error(`${label} ECDSA r scalar out of curve range.`);
+  }
+  if (s <= 0n || s > SECP256K1_HALF_N) {
+    throw new Error(`${label} ECDSA s scalar violates EIP-2 low-s requirement.`);
+  }
+}
+
 export function rlpUint(value: bigint | number | string): string {
   const n = BigInt(value);
   if (n < 0n) {
@@ -133,6 +154,15 @@ export function verifyEoaPayerAuthorization(
       reason: `Invalid y_parity byte: ${yParityByte} (must be 0x00 or 0x01).`,
     };
   }
+  try {
+    assertLowSEcdsa(r, s, 'EOA payer');
+  } catch (err) {
+    return {
+      valid: false,
+      recoveredPayer: ethers.ZeroAddress,
+      reason: err instanceof Error ? err.message : String(err),
+    };
+  }
   const digest = computeEoaPayerDigest(params);
   const recovered = ethers.recoverAddress(digest, { r, s, yParity: yParityByte as 0 | 1 });
   const expected = ethers.getAddress(params.expectedPayer);
@@ -171,6 +201,14 @@ export function signSponsoredTransaction(
   senderWallet: ethers.Wallet | ethers.HDNodeWallet,
   tx: SponsoredTxParams
 ): SignedSponsoredTx {
+  assertUint64(tx.chainId, 'chainId');
+  assertUint64(tx.nonce, 'nonce');
+  assertUint64(tx.maxPriorityFeePerGas, 'maxPriorityFeePerGas');
+  assertUint64(tx.maxFeePerGas, 'maxFeePerGas');
+  assertUint64(tx.gasLimit, 'gasLimit');
+  if (tx.maxFeePerGas < tx.maxPriorityFeePerGas) {
+    throw new Error('maxFeePerGas must be >= maxPriorityFeePerGas');
+  }
   const payer = ethers.getAddress(tx.payer);
   if (payer === ethers.ZeroAddress) {
     throw new Error('payer must not be the zero address');
@@ -226,13 +264,29 @@ export function decodeSponsoredTransaction(rawHex: string): DecodedSponsoredTx {
   const preimage = ethers.keccak256(
     ethers.concat([new Uint8Array([TX_TYPE_SPONSORED]), ethers.encodeRlp(fields.slice(0, 11))])
   );
-  const yParity = (Number(toBig(fields[11])) === 1 ? 1 : 0) as 0 | 1;
+  const yParityRaw = toBig(fields[11]);
+  if (yParityRaw !== 0n && yParityRaw !== 1n) {
+    throw new Error(`Invalid sender y_parity: ${yParityRaw}`);
+  }
+  const yParity = Number(yParityRaw) as 0 | 1;
   const r = ethers.zeroPadValue(fields[12] === '0x' ? '0x00' : String(fields[12]), 32);
   const s = ethers.zeroPadValue(fields[13] === '0x' ? '0x00' : String(fields[13]), 32);
+  assertLowSEcdsa(r, s, 'Sender');
   const sender = ethers.recoverAddress(preimage, { r, s, yParity });
 
-  const gasLimit = toBig(fields[4]);
+  const chainId = toBig(fields[0]);
+  const nonce = toBig(fields[1]);
+  const maxPriorityFeePerGas = toBig(fields[2]);
   const maxFeePerGas = toBig(fields[3]);
+  const gasLimit = toBig(fields[4]);
+  assertUint64(chainId, 'chainId');
+  assertUint64(nonce, 'nonce');
+  assertUint64(maxPriorityFeePerGas, 'maxPriorityFeePerGas');
+  assertUint64(maxFeePerGas, 'maxFeePerGas');
+  assertUint64(gasLimit, 'gasLimit');
+  if (maxFeePerGas < maxPriorityFeePerGas) {
+    throw new Error('Decoded maxFeePerGas < maxPriorityFeePerGas');
+  }
   const rawAccessList = Array.isArray(fields[8]) ? fields[8] : [];
   const accessList: AccessListEntry[] = rawAccessList.map((entry) => {
     const pair = entry as [string, string[]];

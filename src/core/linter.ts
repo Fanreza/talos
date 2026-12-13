@@ -61,13 +61,23 @@ export function lintSponsorSolidity(source: string, filePath = '<inline>.sol'): 
     };
   }
 
-  // Rule 1: Determinism - ban block.timestamp, block.number, blockhash, prevrandao inside willPay
-  if (/\bblock\.(timestamp|number|prevrandao|difficulty)\b|\bblockhash\s*\(/.test(willPayBody)) {
+  // Rule 1: Determinism - ban block.timestamp, block.number, block.coinbase, blockhash, prevrandao, gasleft() inside willPay
+  if (/\bblock\.(timestamp|number|prevrandao|difficulty|coinbase)\b|\bblockhash\s*\(|\bgasleft\s*\(/.test(willPayBody)) {
     findings.push({
       ruleId: 'NO_BLOCK_TIME_DEPENDENCY',
       severity: 'ERROR',
-      message: 'willPay reads non-deterministic block context (block.timestamp / block.number / blockhash).',
+      message: 'willPay reads non-deterministic block/gas context (block.timestamp / block.number / coinbase / blockhash / gasleft).',
       remediation: 'Keep willPay deterministic so all Pharos nodes reach identical admission/execution decisions.',
+    });
+  }
+
+  // Rule 1b: Ban tx.origin inside willPay
+  if (/\btx\.origin\b/.test(willPayBody)) {
+    findings.push({
+      ruleId: 'NO_TX_ORIGIN',
+      severity: 'ERROR',
+      message: 'willPay uses tx.origin instead of ctx.sender / msg.sender.',
+      remediation: 'Validate `ctx.sender == msg.sender` and authorize against `msg.sender`.',
     });
   }
 

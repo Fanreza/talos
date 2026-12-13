@@ -6,6 +6,27 @@ export interface RpcClient {
   call<T = unknown>(method: string, params?: unknown[]): Promise<T>;
 }
 
+/**
+ * Redacts embedded API keys/tokens from RPC URLs before logging to console or CI.
+ */
+export function redactRpcUrl(rawUrl: string): string {
+  try {
+    const u = new URL(rawUrl);
+    if (u.search) u.search = '?REDACTED';
+    const parts = u.pathname.split('/').filter(Boolean);
+    if (parts.length > 0) {
+      const last = parts[parts.length - 1];
+      if (last.length >= 16) {
+        parts[parts.length - 1] = 'REDACTED';
+        u.pathname = '/' + parts.join('/');
+      }
+    }
+    return u.toString().replace(/\/$/, '');
+  } catch {
+    return rawUrl;
+  }
+}
+
 export interface PharosRpcOptions {
   timeoutMs?: number;
   maxRetries?: number;

@@ -39,6 +39,7 @@ import {
   waitForSponsoredReceipt,
   MultiRpcClient,
   fromEip1193Provider,
+  redactRpcUrl,
   SponsorVaultManager,
   createDeclarativePolicyHook,
   generateParallelSafeSponsorSol,
@@ -919,6 +920,81 @@ describe('10. v1.3 Ecosystem Integrations (Fetch Handler, Directory Linter, Tool
     expect(anthropic.length).toBe(8);
     expect(anthropic[0].input_schema).toBeTruthy();
     expect(mcp.length).toBe(8);
+  });
+});
+
+describe('11. v1.4 Security Hardening (uint64 bounds, EIP-2 low-s, tx.origin, URL redaction)', () => {
+  it('enforces uint64 bounds and maxFeePerGas >= maxPriorityFeePerGas in codec', () => {
+    const wallet = ethers.Wallet.createRandom();
+    expect(() =>
+      signSponsoredTransaction(wallet, {
+        chainId: 1n << 64n,
+        nonce: 0n,
+        maxPriorityFeePerGas: 1n,
+        maxFeePerGas: 2n,
+        gasLimit: 50_000n,
+        to: PHAROS_ATLANTIC.contracts.referenceApp,
+        payer: PHAROS_ATLANTIC.contracts.challengeSponsor,
+      })
+    ).toThrow(/uint64 bounds/);
+
+    expect(() =>
+      signSponsoredTransaction(wallet, {
+        chainId: 688689n,
+        nonce: 0n,
+        maxPriorityFeePerGas: 10n,
+        maxFeePerGas: 5n,
+        gasLimit: 50_000n,
+        to: PHAROS_ATLANTIC.contracts.referenceApp,
+        payer: PHAROS_ATLANTIC.contracts.challengeSponsor,
+      })
+    ).toThrow(/maxFeePerGas must be >= maxPriorityFeePerGas/);
+  });
+
+  it('rejects high-s (non-EIP-2) signatures in verifyEoaPayerAuthorization', () => {
+    const highS = '0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364140';
+    const r = '0x0000000000000000000000000000000000000000000000000000000000000001';
+    const badPayerData = ethers.hexlify(ethers.concat([r, highS, new Uint8Array([0])]));
+    const res = verifyEoaPayerAuthorization(
+      {
+        chainId: 688689n,
+        sender: '0x25fB52EE1942a3EfEF1732C8125ef953bc475B46',
+        nonce: 0n,
+        maxPriorityFeePerGas: 1n,
+        maxFeePerGas: 2n,
+        gasLimit: 50_000n,
+        expectedPayer: '0x1e2A30A3E7dcaD8816dAB6B9aaA8DDD8820DD7A9',
+      },
+      badPayerData
+    );
+    expect(res.valid).toBe(false);
+    expect(res.reason).toContain('EIP-2 low-s');
+  });
+
+  it('flags tx.origin and gasleft() inside willPay in lintSponsorSolidity', () => {
+    const sol = `
+      contract OriginSponsor {
+        function willPay(PaymentContext calldata ctx) external returns (bool) {
+          if (ctx.sender != msg.sender) return false;
+          if (tx.origin == msg.sender && gasleft() > 1000) return true;
+          return false;
+        }
+      }
+    `;
+    const rep = lintSponsorSolidity(sol, 'OriginSponsor.sol');
+    expect(rep.passed).toBe(false);
+    const rules = rep.findings.map((f) => f.ruleId);
+    expect(rules).toContain('NO_TX_ORIGIN');
+    expect(rules).toContain('NO_BLOCK_TIME_DEPENDENCY');
+  });
+
+  it('redacts embedded API keys in RPC URLs via redactRpcUrl', () => {
+    expect(redactRpcUrl('https://pharos-atlantic.g.alchemy.com/v2/abcdef1234567890abcdef')).toBe(
+      'https://pharos-atlantic.g.alchemy.com/v2/REDACTED'
+    );
+    expect(redactRpcUrl('https://rpc.example.com?apiKey=secret123')).toBe(
+      'https://rpc.example.com/?REDACTED'
+    );
   });
 });
 

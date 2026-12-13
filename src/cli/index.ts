@@ -8,6 +8,7 @@ import { ethers } from 'ethers';
 import {
   PHAROS_ATLANTIC,
   PharosRpcClient,
+  redactRpcUrl,
   SponsorShieldPreflight,
   ReceiptForensics,
   buildCompensationLedger,
@@ -31,6 +32,16 @@ import {
 } from '../index.js';
 
 const refIface = new ethers.Interface(REFERENCE_APP_ABI);
+
+const TALOS_VERSION = '1.4.0';
+const USE_COLOR = Boolean(process.stdout.isTTY) && !process.env.NO_COLOR && !process.argv.includes('--json');
+const colorPass = (s: string) => (USE_COLOR ? `\x1b[32m${s}\x1b[0m` : s);
+const colorFail = (s: string) => (USE_COLOR ? `\x1b[31m${s}\x1b[0m` : s);
+const colorWarn = (s: string) => (USE_COLOR ? `\x1b[33m${s}\x1b[0m` : s);
+
+function hasFlag(flag: string): boolean {
+  return process.argv.includes(flag);
+}
 
 function getArg(flag: string): string | undefined {
   const idx = process.argv.indexOf(flag);
@@ -71,24 +82,55 @@ async function runDoctor(rpc: PharosRpcClient): Promise<void> {
     { label: 'TargetedSponsor', addr: PHAROS_ATLANTIC.contracts.targetedSponsor },
   ];
 
+  const rescueCode = await rpc.call<string>('eth_getCode', [PHAROS_ATLANTIC.contracts.rescueVault, 'latest']);
+  const rescueBytes = rescueCode && rescueCode.length > 2 ? (rescueCode.length - 2) / 2 : 0;
+
+  if (hasFlag('--json')) {
+    const sponsorStates = await Promise.all(
+      sponsors.map(async (s) => {
+        const rep = await auditor.audit(s.addr);
+        return {
+          label: s.label,
+          address: s.addr,
+          verdict: rep.verdict,
+          lockedPros: ethers.formatEther(rep.registry.lockedBalanceWei),
+          maxGasPriceGwei: ethers.formatUnits(rep.registry.maxGasPriceWei, 'gwei'),
+          isExiting: rep.registry.isExiting,
+          estimatedTxRunway: rep.estimatedTxRunway.toString(),
+        };
+      })
+    );
+    jsonOut({
+      version: TALOS_VERSION,
+      nodeVersion: process.version,
+      rpcUrl: redactRpcUrl(rpc.url),
+      chainId,
+      blockNumber: blockNum,
+      latencyMs,
+      gasPriceGwei,
+      baseFeeGwei,
+      sponsors: sponsorStates,
+      rescueVaultBytes: rescueBytes,
+    });
+    return;
+  }
+
   console.log('\ntalos doctor · Pharos Atlantic Environment Check\n');
-  console.log(`[PASS] Node.js         ${process.version}`);
-  console.log(`[${chainId === PHAROS_ATLANTIC.chainId ? 'PASS' : 'FAIL'}] RPC Endpoint    ${rpc.url} (chainId=${chainId}, block=#${blockNum}, ${latencyMs}ms)`);
-  console.log(`[PASS] Gas Pricing     gasPrice=${gasPriceGwei} gwei | baseFee=${baseFeeGwei} gwei (2x baseFee=${baseFeeGwei !== 'n/a' ? Number(baseFeeGwei) * 2 : 'n/a'} gwei)`);
+  console.log(`${colorPass('[PASS]')} Node.js         ${process.version}`);
+  console.log(`${chainId === PHAROS_ATLANTIC.chainId ? colorPass('[PASS]') : colorFail('[FAIL]')} RPC Endpoint    ${redactRpcUrl(rpc.url)} (chainId=${chainId}, block=#${blockNum}, ${latencyMs}ms)`);
+  console.log(`${colorPass('[PASS]')} Gas Pricing     gasPrice=${gasPriceGwei} gwei | baseFee=${baseFeeGwei} gwei (2x baseFee=${baseFeeGwei !== 'n/a' ? Number(baseFeeGwei) * 2 : 'n/a'} gwei)`);
 
   for (const s of sponsors) {
     const rep = await auditor.audit(s.addr);
     const locked = Number(ethers.formatEther(rep.registry.lockedBalanceWei)).toFixed(2);
     const cap = ethers.formatUnits(rep.registry.maxGasPriceWei, 'gwei');
-    const tag = rep.verdict === 'FAIL' ? 'FAIL' : 'PASS';
+    const tag = rep.verdict === 'FAIL' ? colorFail('[FAIL]') : colorPass('[PASS]');
     console.log(
-      `[${tag}] ${s.label.padEnd(16)} locked=${locked} PROS | cap=${cap} gwei | exit=${rep.registry.isExiting ? 'YES' : 'no'} | runway=~${rep.estimatedTxRunway.toLocaleString()} txs`
+      `${tag} ${s.label.padEnd(16)} locked=${locked} PROS | cap=${cap} gwei | exit=${rep.registry.isExiting ? 'YES' : 'no'} | runway=~${rep.estimatedTxRunway.toLocaleString()} txs`
     );
   }
 
-  const rescueCode = await rpc.call<string>('eth_getCode', [PHAROS_ATLANTIC.contracts.rescueVault, 'latest']);
-  const rescueBytes = rescueCode && rescueCode.length > 2 ? (rescueCode.length - 2) / 2 : 0;
-  console.log(`[${rescueBytes > 0 ? 'PASS' : 'WARN'}] RescueVault     ${PHAROS_ATLANTIC.contracts.rescueVault} (${rescueBytes} bytes live)\n`);
+  console.log(`${rescueBytes > 0 ? colorPass('[PASS]') : colorWarn('[WARN]')} RescueVault     ${PHAROS_ATLANTIC.contracts.rescueVault} (${rescueBytes} bytes live)\n`);
 }
 
 function runCostCompare(): void {
@@ -182,6 +224,11 @@ async function runDiff(rpc: PharosRpcClient, hashA: string, hashB: string): Prom
   const forensics = new ReceiptForensics(rpc);
   const [a, b] = await Promise.all([forensics.diagnose(hashA), forensics.diagnose(hashB)]);
 
+  if (hasFlag('--json')) {
+    jsonOut({ a, b });
+    return;
+  }
+
   console.log('\ntalos diff · Side-by-Side Type-0x53 Transaction Comparison\n');
   console.log(`${'Metric'.padEnd(24)} | ${('Tx A (' + hashA.slice(0, 10) + ')').padEnd(26)} | ${'Tx B (' + hashB.slice(0, 10) + ')'}`);
   console.log('-'.repeat(84));
@@ -239,6 +286,11 @@ async function runReport(rpc: PharosRpcClient, sponsorAddr: string): Promise<voi
   const color = fuzz.grade.startsWith('A') ? 'A3F7BF' : fuzz.grade === 'B' ? 'yellow' : 'FF5A52';
   const badge = `![talos Security Grade: ${fuzz.grade}](https://img.shields.io/badge/talos%20Security-${encodeURIComponent(fuzz.grade + ' (' + fuzz.defendedCount + '/' + fuzz.totalVectors + ')')}-${color})`;
 
+  if (hasFlag('--json')) {
+    jsonOut({ audit, fuzz, badge });
+    return;
+  }
+
   console.log('\n====================================================================');
   console.log('  TALOS SPONSOR REPORT CARD');
   console.log('====================================================================');
@@ -261,6 +313,11 @@ async function main(): Promise<void> {
   const cmd = process.argv[2] ?? 'help';
   const rpcUrl = getArg('--rpc') ?? process.env.PHAROS_RPC_URL ?? PHAROS_ATLANTIC.defaultRpcUrl;
   const rpc = new PharosRpcClient(rpcUrl);
+
+  if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
+    console.log(`talos v${TALOS_VERSION}`);
+    return;
+  }
 
   if (cmd === 'doctor') {
     await runDoctor(rpc);
@@ -493,5 +550,5 @@ Commands:
 
 main().catch((err) => {
   console.error('Error:', err instanceof Error ? err.message : err);
-  process.exit(1);
+  process.exit(2);
 });
