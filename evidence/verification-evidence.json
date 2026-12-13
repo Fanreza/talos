@@ -1,0 +1,700 @@
+{
+  "generatedAt": "2026-12-13T15:20:48.871Z",
+  "mode": "LIVE_BROADCAST",
+  "network": {
+    "name": "Pharos Atlantic Testnet",
+    "chainId": 688689,
+    "rpcHost": "atlantic.dplabs-internal.com",
+    "challengeSponsor": "0xfa219F1493D5ee63cEbC266327E40F0A299D431B",
+    "referenceApp": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+    "sponsorRegistry": "0x6971878d08a820dcd2ac83a879752788ade4f6c5"
+  },
+  "initialSnapshots": [
+    {
+      "slot": "A",
+      "address": "0x25fB52EE1942a3EfEF1732C8125ef953bc475B46",
+      "blockNumber": 34569016,
+      "balanceWei": "19979000000000000",
+      "balancePros": "0.019979",
+      "nonce": 1,
+      "remainingBudgetWei": "20000000000000000",
+      "remainingBudgetPros": "0.02"
+    },
+    {
+      "slot": "B",
+      "address": "0x1e2A30A3E7dcaD8816dAB6B9aaA8DDD8820DD7A9",
+      "blockNumber": 34569016,
+      "balanceWei": "19979000000000000",
+      "balancePros": "0.019979",
+      "nonce": 1,
+      "remainingBudgetWei": "10000000000000000",
+      "remainingBudgetPros": "0.01"
+    },
+    {
+      "slot": "C",
+      "address": "0x96786BaEd9A2ea5BD8B8A5eF713005721C02cc3C",
+      "blockNumber": 34569016,
+      "balanceWei": "19979000000000000",
+      "balancePros": "0.019979",
+      "nonce": 1,
+      "remainingBudgetWei": "0",
+      "remainingBudgetPros": "0.0"
+    }
+  ],
+  "finalSnapshots": [
+    {
+      "slot": "A",
+      "address": "0x25fB52EE1942a3EfEF1732C8125ef953bc475B46",
+      "blockNumber": 34569041,
+      "balanceWei": "19979000000000000",
+      "balancePros": "0.019979",
+      "nonce": 2,
+      "remainingBudgetWei": "18800000000000000",
+      "remainingBudgetPros": "0.0188"
+    },
+    {
+      "slot": "B",
+      "address": "0x1e2A30A3E7dcaD8816dAB6B9aaA8DDD8820DD7A9",
+      "blockNumber": 34569042,
+      "balanceWei": "19979000000000000",
+      "balancePros": "0.019979",
+      "nonce": 2,
+      "remainingBudgetWei": "9500880000000000",
+      "remainingBudgetPros": "0.00950088"
+    },
+    {
+      "slot": "C",
+      "address": "0x96786BaEd9A2ea5BD8B8A5eF713005721C02cc3C",
+      "blockNumber": 34569043,
+      "balanceWei": "19921776000000000",
+      "balancePros": "0.019921776",
+      "nonce": 2,
+      "remainingBudgetWei": "0",
+      "remainingBudgetPros": "0.0"
+    }
+  ],
+  "sponsorAudit": {
+    "sponsor": "0xfa219F1493D5ee63cEbC266327E40F0A299D431B",
+    "verdict": "WARN",
+    "checkedAt": "2026-12-13T15:20:24.379Z",
+    "networkGasPriceWei": "10000000000",
+    "estimatedTxRunway": "15374",
+    "registry": {
+      "sponsor": "0xfa219F1493D5ee63cEbC266327E40F0A299D431B",
+      "codeBytes": 6483,
+      "isContractPayer": true,
+      "lockedBalanceWei": "409993286076000000000",
+      "maxGasPriceWei": "20000000000",
+      "withdrawPendingAmountWei": "0",
+      "withdrawReadyBlock": "0",
+      "withdrawDelayBlocks": "256",
+      "isExiting": false,
+      "estimatedWaterLevelWei": "400000000000000000000",
+      "headroomWei": "9993286076000000000",
+      "aboveWaterLevel": true
+    },
+    "erc165": {
+      "applicable": true,
+      "passed": false,
+      "supportsErc165": false,
+      "rejectsInvalidId": false,
+      "supportsISponsor": false,
+      "error": "RPC eth_call error [3]: execution reverted:  (0x)"
+    },
+    "checks": [
+      {
+        "id": "payer_code",
+        "label": "Payer Bytecode & Type",
+        "status": "PASS",
+        "detail": "Contract payer deployed (6483 bytes)."
+      },
+      {
+        "id": "erc165_isponsor",
+        "label": "ERC-165 ISponsor (0x1e0cf379)",
+        "status": "WARN",
+        "detail": "IERC165 not exposed (optional on Atlantic v0.19.0; willPay 0x1e0cf379 is invoked directly)."
+      },
+      {
+        "id": "water_level",
+        "label": "SponsorRegistry Water Level",
+        "status": "PASS",
+        "detail": "Locked 409.993286076 PROS vs water level 400.0 PROS (headroom: 9.993286076 PROS)."
+      },
+      {
+        "id": "withdraw_status",
+        "label": "Withdrawal Exit Check",
+        "status": "PASS",
+        "detail": "No pending withdrawal (withdrawalOf.amount == 0)."
+      },
+      {
+        "id": "gas_price_cap",
+        "label": "Max Gas Price Cap",
+        "status": "PASS",
+        "detail": "Vault cap 20.0 gwei vs network 10.0 gwei."
+      },
+      {
+        "id": "tx_runway",
+        "label": "Estimated Sponsored Tx Runway",
+        "status": "PASS",
+        "detail": "~15.374 txs above water level at 65000 gas & 10.0 gwei."
+      }
+    ]
+  },
+  "boundaries": {
+    "boundary1_preflightBlocksRevert": {
+      "approved": false,
+      "stage": "GAS_OPTIMIZATION",
+      "code": "TARGET_EXECUTION_REVERT",
+      "reason": "Target call reverted during sponsored eth_estimateGas. Blocked to protect sponsor quota.",
+      "remediation": "Fix target call inputs (e.g., avoid passing 0 to ReferenceApp.run) before signing.",
+      "savedQuotaBurn": true,
+      "stages": [
+        {
+          "stage": "SENDER_ACTIVATION",
+          "passed": true,
+          "code": "SENDER_ACTIVE",
+          "detail": "Activated (nonce=1, balance=0.019979 PROS)."
+        },
+        {
+          "stage": "REGISTRY_HEALTH",
+          "passed": true,
+          "code": "VAULT_HEALTHY",
+          "detail": "Locked 409.993286076 PROS (+9.993286076 headroom), cap 20.0 gwei, no exit."
+        },
+        {
+          "stage": "ERC165_COMPLIANCE",
+          "passed": true,
+          "code": "ERC165_OPTIONAL_V019",
+          "detail": "Sponsor does not advertise IERC165 (optional on Atlantic v0.19.0; authorization uses willPay 0x1e0cf379 directly)."
+        },
+        {
+          "stage": "POLICY_CHECK",
+          "passed": true,
+          "code": "POLICY_APPROVED",
+          "detail": "Policy preview approved (remaining=0.02 PROS)."
+        },
+        {
+          "stage": "GAS_OPTIMIZATION",
+          "passed": false,
+          "code": "TARGET_EXECUTION_REVERT",
+          "detail": "Gas estimation reverted (blocked before burning sponsor quota): RPC eth_estimateGas error [3]: execution reverted:  (0xaf458c07)"
+        }
+      ],
+      "registry": {
+        "sponsor": "0xfa219F1493D5ee63cEbC266327E40F0A299D431B",
+        "codeBytes": 6483,
+        "isContractPayer": true,
+        "lockedBalanceWei": "409993286076000000000",
+        "maxGasPriceWei": "20000000000",
+        "withdrawPendingAmountWei": "0",
+        "withdrawReadyBlock": "0",
+        "withdrawDelayBlocks": "256",
+        "isExiting": false,
+        "estimatedWaterLevelWei": "400000000000000000000",
+        "headroomWei": "9993286076000000000",
+        "aboveWaterLevel": true
+      },
+      "erc165": {
+        "applicable": true,
+        "passed": false,
+        "supportsErc165": false,
+        "rejectsInvalidId": false,
+        "supportsISponsor": false,
+        "error": "RPC eth_call error [3]: execution reverted:  (0x)"
+      },
+      "policyPreview": {
+        "supported": true,
+        "allowed": true,
+        "decisionIndex": 0,
+        "decisionName": "Approved",
+        "reserveWei": "1000000000000000",
+        "remainingBudgetWei": "20000000000000000",
+        "granted": true,
+        "paused": false,
+        "maxGasLimitPerTx": "300000",
+        "reason": "ChallengeSponsor.checkPayment approved (remaining=0.02 PROS)."
+      },
+      "senderNonce": "1",
+      "senderBalanceWei": "19979000000000000"
+    },
+    "boundary1_preflightBlocksGasBloat": {
+      "approved": false,
+      "stage": "POLICY_CHECK",
+      "code": "POLICY_GASLIMITTOOHIGH",
+      "reason": "ChallengeSponsor.checkPayment declined: GasLimitTooHigh (remaining=0.02 PROS).",
+      "remediation": "Adjust target/selector/gasLimit or route to a sponsor that grants quota to this sender.",
+      "savedQuotaBurn": true,
+      "stages": [
+        {
+          "stage": "SENDER_ACTIVATION",
+          "passed": true,
+          "code": "SENDER_ACTIVE",
+          "detail": "Activated (nonce=1, balance=0.019979 PROS)."
+        },
+        {
+          "stage": "REGISTRY_HEALTH",
+          "passed": true,
+          "code": "VAULT_HEALTHY",
+          "detail": "Locked 409.993286076 PROS (+9.993286076 headroom), cap 20.0 gwei, no exit."
+        },
+        {
+          "stage": "ERC165_COMPLIANCE",
+          "passed": true,
+          "code": "ERC165_OPTIONAL_V019",
+          "detail": "Sponsor does not advertise IERC165 (optional on Atlantic v0.19.0; authorization uses willPay 0x1e0cf379 directly)."
+        },
+        {
+          "stage": "POLICY_CHECK",
+          "passed": false,
+          "code": "POLICY_GASLIMITTOOHIGH",
+          "detail": "ChallengeSponsor.checkPayment declined: GasLimitTooHigh (remaining=0.02 PROS)."
+        }
+      ],
+      "registry": {
+        "sponsor": "0xfa219F1493D5ee63cEbC266327E40F0A299D431B",
+        "codeBytes": 6483,
+        "isContractPayer": true,
+        "lockedBalanceWei": "409993286076000000000",
+        "maxGasPriceWei": "20000000000",
+        "withdrawPendingAmountWei": "0",
+        "withdrawReadyBlock": "0",
+        "withdrawDelayBlocks": "256",
+        "isExiting": false,
+        "estimatedWaterLevelWei": "400000000000000000000",
+        "headroomWei": "9993286076000000000",
+        "aboveWaterLevel": true
+      },
+      "erc165": {
+        "applicable": true,
+        "passed": false,
+        "supportsErc165": false,
+        "rejectsInvalidId": false,
+        "supportsISponsor": false,
+        "error": "RPC eth_call error [3]: execution reverted:  (0x)"
+      },
+      "policyPreview": {
+        "supported": true,
+        "allowed": false,
+        "decisionIndex": 8,
+        "decisionName": "GasLimitTooHigh",
+        "reserveWei": "0",
+        "remainingBudgetWei": "20000000000000000",
+        "granted": true,
+        "paused": false,
+        "maxGasLimitPerTx": "300000",
+        "reason": "ChallengeSponsor.checkPayment declined: GasLimitTooHigh (remaining=0.02 PROS)."
+      },
+      "senderNonce": "1",
+      "senderBalanceWei": "19979000000000000"
+    },
+    "boundary2_routerFailoverAccountC": {
+      "routed": true,
+      "selected": {
+        "label": "FaucetSponsor",
+        "address": "0x0873E89858D3B08da1B7Bd63a8846a12FfdB1356",
+        "priority": 2,
+        "decision": {
+          "approved": true,
+          "stage": "READY",
+          "code": "PREFLIGHT_APPROVED",
+          "reason": "All 6 preflight firewall stages passed. Safe to sign and broadcast.",
+          "savedQuotaBurn": false,
+          "stages": [
+            {
+              "stage": "SENDER_ACTIVATION",
+              "passed": true,
+              "code": "SENDER_ACTIVE",
+              "detail": "Activated (nonce=1, balance=0.019979 PROS)."
+            },
+            {
+              "stage": "REGISTRY_HEALTH",
+              "passed": true,
+              "code": "VAULT_HEALTHY",
+              "detail": "Locked 999.958218923 PROS (+599.958218923 headroom), cap 20.0 gwei, no exit."
+            },
+            {
+              "stage": "ERC165_COMPLIANCE",
+              "passed": true,
+              "code": "ERC165_OPTIONAL_V019",
+              "detail": "Sponsor does not advertise IERC165 (optional on Atlantic v0.19.0; authorization uses willPay 0x1e0cf379 directly)."
+            },
+            {
+              "stage": "POLICY_CHECK",
+              "passed": true,
+              "code": "POLICY_NO_PREVIEW_METHOD",
+              "detail": "Sponsor does not expose checkPayment(); proceeding to gas estimation & eth_call simulation."
+            },
+            {
+              "stage": "GAS_OPTIMIZATION",
+              "passed": true,
+              "code": "GAS_OPTIMIZED",
+              "detail": "est=76192, tightGas=85336 (+12%), reserve=0.00085336 PROS (saved 0.00214664 PROS vs 300000 baseline)."
+            },
+            {
+              "stage": "EXECUTION_SIMULATION",
+              "passed": true,
+              "code": "SIMULATION_SUCCEEDED",
+              "detail": "Full 0x53 sponsored eth_call succeeded with zero revert."
+            }
+          ],
+          "registry": {
+            "sponsor": "0x0873E89858D3B08da1B7Bd63a8846a12FfdB1356",
+            "codeBytes": 268,
+            "isContractPayer": true,
+            "lockedBalanceWei": "999958218923000000000",
+            "maxGasPriceWei": "20000000000",
+            "withdrawPendingAmountWei": "0",
+            "withdrawReadyBlock": "0",
+            "withdrawDelayBlocks": "256",
+            "isExiting": false,
+            "estimatedWaterLevelWei": "400000000000000000000",
+            "headroomWei": "599958218923000000000",
+            "aboveWaterLevel": true
+          },
+          "erc165": {
+            "applicable": true,
+            "passed": false,
+            "supportsErc165": false,
+            "rejectsInvalidId": false,
+            "supportsISponsor": false,
+            "error": "RPC eth_call error [3]: execution reverted:  (0x)"
+          },
+          "policyPreview": {
+            "supported": false,
+            "allowed": true,
+            "reason": "Sponsor does not expose ChallengeSponsor checkPayment interface."
+          },
+          "gasPlan": {
+            "estimatedGas": "76192",
+            "gasLimit": "85336",
+            "naiveGasLimit": "300000",
+            "bufferPercent": 12,
+            "maxFeePerGas": "10000000000",
+            "maxPriorityFeePerGas": "1000000000",
+            "clampedToPayerCap": false,
+            "upfrontReserveWei": "853360000000000",
+            "naiveUpfrontReserveWei": "3000000000000000",
+            "savedUpfrontQuotaWei": "2146640000000000"
+          },
+          "senderNonce": "1",
+          "senderBalanceWei": "19979000000000000"
+        }
+      },
+      "failedOver": true,
+      "attempts": [
+        {
+          "label": "ChallengeSponsor",
+          "address": "0xfa219F1493D5ee63cEbC266327E40F0A299D431B",
+          "priority": 1,
+          "decision": {
+            "approved": false,
+            "stage": "POLICY_CHECK",
+            "code": "POLICY_INSUFFICIENTBUDGET",
+            "reason": "ChallengeSponsor.checkPayment declined: InsufficientBudget (remaining=0.0 PROS).",
+            "remediation": "Adjust target/selector/gasLimit or route to a sponsor that grants quota to this sender.",
+            "savedQuotaBurn": true,
+            "stages": [
+              {
+                "stage": "SENDER_ACTIVATION",
+                "passed": true,
+                "code": "SENDER_ACTIVE",
+                "detail": "Activated (nonce=1, balance=0.019979 PROS)."
+              },
+              {
+                "stage": "REGISTRY_HEALTH",
+                "passed": true,
+                "code": "VAULT_HEALTHY",
+                "detail": "Locked 409.993286076 PROS (+9.993286076 headroom), cap 20.0 gwei, no exit."
+              },
+              {
+                "stage": "ERC165_COMPLIANCE",
+                "passed": true,
+                "code": "ERC165_OPTIONAL_V019",
+                "detail": "Sponsor does not advertise IERC165 (optional on Atlantic v0.19.0; authorization uses willPay 0x1e0cf379 directly)."
+              },
+              {
+                "stage": "POLICY_CHECK",
+                "passed": false,
+                "code": "POLICY_INSUFFICIENTBUDGET",
+                "detail": "ChallengeSponsor.checkPayment declined: InsufficientBudget (remaining=0.0 PROS)."
+              }
+            ],
+            "registry": {
+              "sponsor": "0xfa219F1493D5ee63cEbC266327E40F0A299D431B",
+              "codeBytes": 6483,
+              "isContractPayer": true,
+              "lockedBalanceWei": "409993286076000000000",
+              "maxGasPriceWei": "20000000000",
+              "withdrawPendingAmountWei": "0",
+              "withdrawReadyBlock": "0",
+              "withdrawDelayBlocks": "256",
+              "isExiting": false,
+              "estimatedWaterLevelWei": "400000000000000000000",
+              "headroomWei": "9993286076000000000",
+              "aboveWaterLevel": true
+            },
+            "erc165": {
+              "applicable": true,
+              "passed": false,
+              "supportsErc165": false,
+              "rejectsInvalidId": false,
+              "supportsISponsor": false,
+              "error": "RPC eth_call error [3]: execution reverted:  (0x)"
+            },
+            "policyPreview": {
+              "supported": true,
+              "allowed": false,
+              "decisionIndex": 9,
+              "decisionName": "InsufficientBudget",
+              "reserveWei": "1000000000000000",
+              "remainingBudgetWei": "0",
+              "granted": false,
+              "paused": false,
+              "maxGasLimitPerTx": "300000",
+              "reason": "ChallengeSponsor.checkPayment declined: InsufficientBudget (remaining=0.0 PROS)."
+            },
+            "senderNonce": "1",
+            "senderBalanceWei": "19979000000000000"
+          }
+        },
+        {
+          "label": "FaucetSponsor",
+          "address": "0x0873E89858D3B08da1B7Bd63a8846a12FfdB1356",
+          "priority": 2,
+          "decision": {
+            "approved": true,
+            "stage": "READY",
+            "code": "PREFLIGHT_APPROVED",
+            "reason": "All 6 preflight firewall stages passed. Safe to sign and broadcast.",
+            "savedQuotaBurn": false,
+            "stages": [
+              {
+                "stage": "SENDER_ACTIVATION",
+                "passed": true,
+                "code": "SENDER_ACTIVE",
+                "detail": "Activated (nonce=1, balance=0.019979 PROS)."
+              },
+              {
+                "stage": "REGISTRY_HEALTH",
+                "passed": true,
+                "code": "VAULT_HEALTHY",
+                "detail": "Locked 999.958218923 PROS (+599.958218923 headroom), cap 20.0 gwei, no exit."
+              },
+              {
+                "stage": "ERC165_COMPLIANCE",
+                "passed": true,
+                "code": "ERC165_OPTIONAL_V019",
+                "detail": "Sponsor does not advertise IERC165 (optional on Atlantic v0.19.0; authorization uses willPay 0x1e0cf379 directly)."
+              },
+              {
+                "stage": "POLICY_CHECK",
+                "passed": true,
+                "code": "POLICY_NO_PREVIEW_METHOD",
+                "detail": "Sponsor does not expose checkPayment(); proceeding to gas estimation & eth_call simulation."
+              },
+              {
+                "stage": "GAS_OPTIMIZATION",
+                "passed": true,
+                "code": "GAS_OPTIMIZED",
+                "detail": "est=76192, tightGas=85336 (+12%), reserve=0.00085336 PROS (saved 0.00214664 PROS vs 300000 baseline)."
+              },
+              {
+                "stage": "EXECUTION_SIMULATION",
+                "passed": true,
+                "code": "SIMULATION_SUCCEEDED",
+                "detail": "Full 0x53 sponsored eth_call succeeded with zero revert."
+              }
+            ],
+            "registry": {
+              "sponsor": "0x0873E89858D3B08da1B7Bd63a8846a12FfdB1356",
+              "codeBytes": 268,
+              "isContractPayer": true,
+              "lockedBalanceWei": "999958218923000000000",
+              "maxGasPriceWei": "20000000000",
+              "withdrawPendingAmountWei": "0",
+              "withdrawReadyBlock": "0",
+              "withdrawDelayBlocks": "256",
+              "isExiting": false,
+              "estimatedWaterLevelWei": "400000000000000000000",
+              "headroomWei": "599958218923000000000",
+              "aboveWaterLevel": true
+            },
+            "erc165": {
+              "applicable": true,
+              "passed": false,
+              "supportsErc165": false,
+              "rejectsInvalidId": false,
+              "supportsISponsor": false,
+              "error": "RPC eth_call error [3]: execution reverted:  (0x)"
+            },
+            "policyPreview": {
+              "supported": false,
+              "allowed": true,
+              "reason": "Sponsor does not expose ChallengeSponsor checkPayment interface."
+            },
+            "gasPlan": {
+              "estimatedGas": "76192",
+              "gasLimit": "85336",
+              "naiveGasLimit": "300000",
+              "bufferPercent": 12,
+              "maxFeePerGas": "10000000000",
+              "maxPriorityFeePerGas": "1000000000",
+              "clampedToPayerCap": false,
+              "upfrontReserveWei": "853360000000000",
+              "naiveUpfrontReserveWei": "3000000000000000",
+              "savedUpfrontQuotaWei": "2146640000000000"
+            },
+            "senderNonce": "1",
+            "senderBalanceWei": "19979000000000000"
+          }
+        }
+      ],
+      "reason": "Primary sponsor ChallengeSponsor failed (POLICY_INSUFFICIENTBUDGET); automatically failed over to FaucetSponsor."
+    },
+    "control_accountB": {
+      "txHash": "0x504cd21b9b9fdcb0e4ec11f96a92a8df7aad9c2fdf10000a11def800d12c842f",
+      "explorerUrl": "https://atlantic.pharosscan.xyz/tx/0x504cd21b9b9fdcb0e4ec11f96a92a8df7aad9c2fdf10000a11def800d12c842f",
+      "blockNumber": 34569029,
+      "transactionIndex": 0,
+      "txType": "0x53",
+      "status": "SUCCESS",
+      "classification": "SPONSORED_SUCCESS",
+      "sender": "0x1e2A30A3E7dcaD8816dAB6B9aaA8DDD8820DD7A9",
+      "payer": "0xfa219F1493D5ee63cEbC266327E40F0A299D431B",
+      "to": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+      "gasLimit": "49912",
+      "gasUsed": "34266",
+      "maxFeePerGas": "10000000000",
+      "effectiveGasPrice": "2000000000",
+      "upfrontReserveWei": "499120000000000",
+      "actualSettledWei": "68532000000000",
+      "phantomQuotaBurnWei": "430588000000000",
+      "senderBalanceBeforeWei": "19979000000000000",
+      "senderBalanceAfterWei": "19979000000000000",
+      "senderBalanceDeltaWei": "0",
+      "senderPaidGas": false,
+      "quotaReservedLog": {
+        "sender": "0x1e2A30A3E7dcaD8816dAB6B9aaA8DDD8820DD7A9",
+        "nonce": "1",
+        "reservedWei": "499120000000000",
+        "remainingWei": "9500880000000000"
+      },
+      "sponsorBudgetBeforeWei": "10000000000000000",
+      "sponsorBudgetAfterWei": "9500880000000000",
+      "sponsorBudgetDeltaWei": "-499120000000000",
+      "summary": "Sponsor (0xfa219F1493D5ee63cEbC266327E40F0A299D431B) covered 0.000068532 PROS gas; sender balance unchanged."
+    },
+    "boundary3_accountCDecline": {
+      "txHash": "0xd6b69b33fcd728bcc49fe3ea09b8c4ef033d5ecdbd4a1eca85eb493fe3bd4ce2",
+      "explorerUrl": "https://atlantic.pharosscan.xyz/tx/0xd6b69b33fcd728bcc49fe3ea09b8c4ef033d5ecdbd4a1eca85eb493fe3bd4ce2",
+      "blockNumber": 34569034,
+      "transactionIndex": 0,
+      "txType": "0x53",
+      "status": "REVERTED",
+      "classification": "SPONSOR_POLICY_DECLINED",
+      "sender": "0x96786BaEd9A2ea5BD8B8A5eF713005721C02cc3C",
+      "payer": "0xfa219F1493D5ee63cEbC266327E40F0A299D431B",
+      "to": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+      "gasLimit": "80000",
+      "gasUsed": "28612",
+      "maxFeePerGas": "10000000000",
+      "effectiveGasPrice": "2000000000",
+      "upfrontReserveWei": "800000000000000",
+      "actualSettledWei": "57224000000000",
+      "phantomQuotaBurnWei": "742776000000000",
+      "senderBalanceBeforeWei": "19979000000000000",
+      "senderBalanceAfterWei": "19921776000000000",
+      "senderBalanceDeltaWei": "-57224000000000",
+      "senderPaidGas": true,
+      "sponsorBudgetBeforeWei": "0",
+      "sponsorBudgetAfterWei": "0",
+      "sponsorBudgetDeltaWei": "0",
+      "summary": "Sponsor declined willPay (no QuotaReserved log, budget unchanged). Included with status 0x0; sender paid 0.000057224 PROS gas."
+    },
+    "boundary4_accountARevertBurn": {
+      "txHash": "0x3a5bd105acd3e5762f566a4ec0b00d019c04a3cc2c78ae00084fbdfed6d7b91e",
+      "explorerUrl": "https://atlantic.pharosscan.xyz/tx/0x3a5bd105acd3e5762f566a4ec0b00d019c04a3cc2c78ae00084fbdfed6d7b91e",
+      "blockNumber": 34569039,
+      "transactionIndex": 0,
+      "txType": "0x53",
+      "status": "REVERTED",
+      "classification": "APPROVED_TARGET_REVERTED",
+      "sender": "0x25fB52EE1942a3EfEF1732C8125ef953bc475B46",
+      "payer": "0xfa219F1493D5ee63cEbC266327E40F0A299D431B",
+      "to": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+      "gasLimit": "120000",
+      "gasUsed": "34233",
+      "maxFeePerGas": "10000000000",
+      "effectiveGasPrice": "2000000000",
+      "upfrontReserveWei": "1200000000000000",
+      "actualSettledWei": "68466000000000",
+      "phantomQuotaBurnWei": "1131534000000000",
+      "senderBalanceBeforeWei": "19979000000000000",
+      "senderBalanceAfterWei": "19979000000000000",
+      "senderBalanceDeltaWei": "0",
+      "senderPaidGas": false,
+      "quotaReservedLog": {
+        "sender": "0x25fB52EE1942a3EfEF1732C8125ef953bc475B46",
+        "nonce": "1",
+        "reservedWei": "1200000000000000",
+        "remainingWei": "18800000000000000"
+      },
+      "sponsorBudgetBeforeWei": "20000000000000000",
+      "sponsorBudgetAfterWei": "18800000000000000",
+      "sponsorBudgetDeltaWei": "-1200000000000000",
+      "summary": "Sponsor approved willPay (QuotaReserved=0.0012 PROS), but target reverted. Sponsor paid 0.000068466 PROS and quota was burned."
+    }
+  },
+  "compensationLedger": {
+    "generatedAt": "2026-12-13T15:20:48.871Z",
+    "entries": [
+      {
+        "txHash": "0x504cd21b9b9fdcb0e4ec11f96a92a8df7aad9c2fdf10000a11def800d12c842f",
+        "blockNumber": 34569029,
+        "sender": "0x1e2A30A3E7dcaD8816dAB6B9aaA8DDD8820DD7A9",
+        "payer": "0xfa219F1493D5ee63cEbC266327E40F0A299D431B",
+        "classification": "SPONSORED_SUCCESS",
+        "upfrontReserveWei": "499120000000000",
+        "actualSettledWei": "68532000000000",
+        "phantomWasteWei": "430588000000000",
+        "revertCompensationWei": "0",
+        "eligibleForRefund": false,
+        "reason": "Succeeded; upfront reservation exceeded actual settlement by 0.000430588 PROS (phantom burn)."
+      },
+      {
+        "txHash": "0xd6b69b33fcd728bcc49fe3ea09b8c4ef033d5ecdbd4a1eca85eb493fe3bd4ce2",
+        "blockNumber": 34569034,
+        "sender": "0x96786BaEd9A2ea5BD8B8A5eF713005721C02cc3C",
+        "payer": "0xfa219F1493D5ee63cEbC266327E40F0A299D431B",
+        "classification": "SPONSOR_POLICY_DECLINED",
+        "upfrontReserveWei": "800000000000000",
+        "actualSettledWei": "57224000000000",
+        "phantomWasteWei": "742776000000000",
+        "revertCompensationWei": "0",
+        "eligibleForRefund": false,
+        "reason": "Sponsor declined willPay; zero sponsor quota consumed."
+      },
+      {
+        "txHash": "0x3a5bd105acd3e5762f566a4ec0b00d019c04a3cc2c78ae00084fbdfed6d7b91e",
+        "blockNumber": 34569039,
+        "sender": "0x25fB52EE1942a3EfEF1732C8125ef953bc475B46",
+        "payer": "0xfa219F1493D5ee63cEbC266327E40F0A299D431B",
+        "classification": "APPROVED_TARGET_REVERTED",
+        "upfrontReserveWei": "1200000000000000",
+        "actualSettledWei": "68466000000000",
+        "phantomWasteWei": "1131534000000000",
+        "revertCompensationWei": "1200000000000000",
+        "eligibleForRefund": true,
+        "reason": "Approved willPay followed by target revert; compensate 0.0012 PROS reserved quota off-chain (actual settled: 0.000068466 PROS)."
+      }
+    ],
+    "totals": {
+      "txCount": 3,
+      "revertRefundCount": 1,
+      "totalUpfrontReserveWei": "2499120000000000",
+      "totalActualSettledWei": "194222000000000",
+      "totalPhantomWasteWei": "2304898000000000",
+      "totalRevertCompensationWei": "1200000000000000"
+    }
+  }
+}

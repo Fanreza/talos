@@ -1,0 +1,17 @@
+﻿# Environment & secrets (NEVER commit)
+.env
+.env.*
+*.env
+!.env.example
+
+# Local reference starter kit (kept out of submission repo)
+starter-kit/
+
+# Dependencies & build artifacts
+node_modules/
+dist/
+dist-web/
+out/
+cache/
+broadcast/
+.DS_Store

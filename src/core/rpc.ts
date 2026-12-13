@@ -1,0 +1,111 @@
+// Resilient JSON-RPC Client (Browser + Node.js compatible)
+// Includes concurrency throttling and exponential backoff on public RPC HTTP 429 / CU limits
+
+export interface RpcClient {
+  readonly url: string;
+  call<T = unknown>(method: string, params?: unknown[]): Promise<T>;
+}
+
+export interface PharosRpcOptions {
+  timeoutMs?: number;
+  maxRetries?: number;
+  minIntervalMs?: number;
+}
+
+export class PharosRpcClient implements RpcClient {
+  public readonly url: string;
+  private reqId = 1;
+  private readonly timeoutMs: number;
+  private readonly maxRetries: number;
+  private readonly minIntervalMs: number;
+  private queue: Promise<void> = Promise.resolve();
+  private lastRequestAt = 0;
+
+  constructor(url: string, options: PharosRpcOptions = {}) {
+    this.url = url;
+    this.timeoutMs = options.timeoutMs ?? 20_000;
+    this.maxRetries = options.maxRetries ?? 4;
+    // Public Atlantic RPC enforces a tight per-second CU limit; pace calls gently by default
+    const isPublic = url.includes('atlantic.dplabs-internal.com');
+    this.minIntervalMs = options.minIntervalMs ?? (isPublic ? 140 : 0);
+  }
+
+  private async scheduleSlot(): Promise<void> {
+    if (this.minIntervalMs <= 0) return;
+    let release!: () => void;
+    const prev = this.queue;
+    this.queue = new Promise<void>((r) => {
+      release = r;
+    });
+    await prev;
+    const now = Date.now();
+    const wait = this.lastRequestAt + this.minIntervalMs - now;
+    if (wait > 0) {
+      await new Promise((r) => setTimeout(r, wait));
+    }
+    this.lastRequestAt = Date.now();
+    release();
+  }
+
+  async call<T = unknown>(method: string, params: unknown[] = []): Promise<T> {
+    let attempt = 0;
+    while (true) {
+      await this.scheduleSlot();
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+
+      try {
+        const res = await fetch(this.url, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: this.reqId++,
+            method,
+            params,
+          }),
+          signal: controller.signal,
+        });
+
+        if (res.status === 429 && attempt < this.maxRetries) {
+          attempt++;
+          const backoffMs = 400 * Math.pow(2, attempt - 1);
+          await new Promise((r) => setTimeout(r, backoffMs));
+          continue;
+        }
+
+        if (!res.ok) {
+          throw new Error(`RPC HTTP ${res.status}: ${await res.text().catch(() => res.statusText)}`);
+        }
+
+        const json = (await res.json()) as {
+          result?: T;
+          error?: { code?: number; message?: string; data?: unknown };
+        };
+
+        if (json.error) {
+          const isRateLimit =
+            json.error.code === -32011 ||
+            (json.error.message ?? '').toLowerCase().includes('cu limit') ||
+            (json.error.message ?? '').toLowerCase().includes('rate limit');
+
+          if (isRateLimit && attempt < this.maxRetries) {
+            attempt++;
+            const backoffMs = 400 * Math.pow(2, attempt - 1);
+            await new Promise((r) => setTimeout(r, backoffMs));
+            continue;
+          }
+
+          const dataStr = json.error.data ? ` (${String(json.error.data)})` : '';
+          throw new Error(
+            `RPC ${method} error [${json.error.code ?? 'ERR'}]: ${json.error.message ?? 'Unknown'}${dataStr}`
+          );
+        }
+
+        return json.result as T;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+  }
+}

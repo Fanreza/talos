@@ -1,0 +1,17 @@
+{
+  "deployedAt": "2026-12-13T16:08:08.989Z",
+  "vaultAddress": "0x080f823aa5D07217A3170C6Cc0915c8EaeD65DA8",
+  "deployTxHash": "0x37e501ad684bc6992ccce5a0ea9e1a0c4d6d8d0b41e715ac9fa1c6fd6cc56bd4",
+  "compromiseTxHash": "0xd587a4dc6166dbf5e3ca219a70bf84bdf552b40ed3e3bf52d6be29dfd758ab1c",
+  "gaslessRevokeTxHash": "0x18b977e2628c56d4483cf4362d6e18d8fe54cf59ebb39c086ae8031b3e867ac5",
+  "rearmTxHash": "0x783e25b4b427d96c8d1b076611491dac3b4b10a195cadd5a4c101434888215df",
+  "allowanceBefore": "UNLIMITED (2^256 - 1)",
+  "allowanceAfter": "0",
+  "victimBalanceDeltaPros": "0.0",
+  "classification": "SPONSORED_SUCCESS",
+  "payer": "0x0873E89858D3B08da1B7Bd63a8846a12FfdB1356",
+  "gaslessRevokeSuccessTxHash": "0x72adf2f4fab153c5aa074951eb56bb1a709db7ea1e4e2c8e2b3d23227b8f983c",
+  "rescueCountAfter": "1",
+  "gasLimit": "118261",
+  "gasUsed": "69334"
+}

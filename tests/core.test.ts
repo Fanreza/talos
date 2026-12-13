@@ -1,0 +1,582 @@
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { ethers } from 'ethers';
+import {
+  computeEoaPayerDigest,
+  computeSenderDigest,
+  decodeSponsoredTransaction,
+  signSponsoredTransaction,
+  rlpUint,
+  SponsorShieldPreflight,
+  ReceiptForensics,
+  decodePreInclusionRpcError,
+  buildCompensationLedger,
+  exportLedgerCsv,
+  exportLedgerMarkdown,
+  MultiSponsorRouter,
+  SponsorTrustAuditor,
+  GaslessCircuitBreaker,
+  SponsorRedTeamFuzzer,
+  lintSponsorSolidity,
+  createDefaultVoucherDomain,
+  signGaslessVoucher,
+  verifyGaslessVoucher,
+  encodeVoucherPayerData,
+  decodeVoucherPayerData,
+  CachingRpcClient,
+  withPharosGasless,
+  prepareX402GaslessPayment,
+  quoteStablecoinGas,
+  AgentSpendPolicy,
+  createSponsorGuardMiddleware,
+  PHAROS_ATLANTIC,
+  CHALLENGE_SPONSOR_ABI,
+  SPONSOR_REGISTRY_ABI,
+  ERC165_ABI,
+  WILLPAY_SIGNATURE,
+  type RpcClient,
+} from '../src/index.js';
+
+const regIface = new ethers.Interface(SPONSOR_REGISTRY_ABI);
+const erc165Iface = new ethers.Interface(ERC165_ABI);
+const challengeIface = new ethers.Interface(CHALLENGE_SPONSOR_ABI);
+const willPayIface = new ethers.Interface([`function ${WILLPAY_SIGNATURE} external returns (bool)`]);
+
+function createMockRpc(overrides: {
+  senderNonce?: bigint;
+  senderBal?: bigint;
+  lockedBalance?: bigint;
+  maxGasPrice?: bigint;
+  withdrawPending?: bigint;
+  policyDecision?: number;
+  remainingBudget?: bigint;
+  estimateGas?: bigint;
+  estimateReverts?: boolean;
+  simReverts?: boolean;
+  baseFeeGwei?: number;
+  willPayAlwaysTrue?: boolean;
+}): RpcClient {
+  const locked = overrides.lockedBalance ?? ethers.parseEther('410');
+  const maxGas = overrides.maxGasPrice ?? ethers.parseUnits('20', 'gwei');
+  const withdraw = overrides.withdrawPending ?? 0n;
+  const decision = overrides.policyDecision ?? 0;
+  const budget = overrides.remainingBudget ?? ethers.parseEther('0.02');
+  const baseFee = ethers.parseUnits(String(overrides.baseFeeGwei ?? 1), 'gwei');
+
+  return {
+    url: 'mock://atlantic',
+    async call<T>(method: string, params: unknown[] = []): Promise<T> {
+      if (method === 'eth_getTransactionCount') return ethers.toQuantity(overrides.senderNonce ?? 1n) as T;
+      if (method === 'eth_getBalance') return ethers.toQuantity(overrides.senderBal ?? ethers.parseEther('0.02')) as T;
+      if (method === 'eth_getCode') return '0x60806040' as T;
+      if (method === 'eth_gasPrice') return ethers.toQuantity(ethers.parseUnits('10', 'gwei')) as T;
+      if (method === 'eth_getBlockByNumber') {
+        return { baseFeePerGas: ethers.toQuantity(baseFee) } as T;
+      }
+      if (method === 'eth_estimateGas') {
+        if (overrides.estimateReverts) throw new Error('execution reverted: ZeroInput()');
+        return ethers.toQuantity(overrides.estimateGas ?? 45_000n) as T;
+      }
+      if (method === 'eth_call') {
+        const txObj = params[0] as { to: string; data: string; payer?: string };
+        if (txObj.payer) {
+          if (overrides.simReverts) throw new Error('execution reverted: ZeroInput()');
+          return '0x' as T;
+        }
+        const toLower = txObj.to.toLowerCase();
+        if (toLower === PHAROS_ATLANTIC.contracts.sponsorRegistry.toLowerCase()) {
+          if (txObj.data.startsWith(regIface.getFunction('lockedBalanceOf')!.selector)) {
+            return regIface.encodeFunctionResult('lockedBalanceOf', [locked]) as T;
+          }
+          if (txObj.data.startsWith(regIface.getFunction('maxGasPriceOf')!.selector)) {
+            return regIface.encodeFunctionResult('maxGasPriceOf', [maxGas]) as T;
+          }
+          if (txObj.data.startsWith(regIface.getFunction('withdrawalOf')!.selector)) {
+            return regIface.encodeFunctionResult('withdrawalOf', [withdraw, withdraw > 0n ? 35000000n : 0n]) as T;
+          }
+          if (txObj.data.startsWith(regIface.getFunction('getWithdrawDelayBlocks')!.selector)) {
+            return regIface.encodeFunctionResult('getWithdrawDelayBlocks', [256n]) as T;
+          }
+        }
+        if (txObj.data.startsWith(erc165Iface.getFunction('supportsInterface')!.selector)) {
+          const [id] = erc165Iface.decodeFunctionData('supportsInterface', txObj.data) as [string];
+          const ok = id === '0x01ffc9a7' || id === '0x1e0cf379';
+          return erc165Iface.encodeFunctionResult('supportsInterface', [ok]) as T;
+        }
+        if (txObj.data.startsWith(challengeIface.getFunction('checkPayment')!.selector)) {
+          return challengeIface.encodeFunctionResult('checkPayment', [decision, 500_000_000_000_000n, budget]) as T;
+        }
+        if (txObj.data.startsWith(challengeIface.getFunction('granted')!.selector)) {
+          return challengeIface.encodeFunctionResult('granted', [budget > 0n]) as T;
+        }
+        if (txObj.data.startsWith(challengeIface.getFunction('paused')!.selector)) {
+          return challengeIface.encodeFunctionResult('paused', [false]) as T;
+        }
+        if (txObj.data.startsWith(challengeIface.getFunction('maxGasLimitPerTx')!.selector)) {
+          return challengeIface.encodeFunctionResult('maxGasLimitPerTx', [300_000n]) as T;
+        }
+        if (txObj.data.startsWith('0x1e0cf379')) {
+          return willPayIface.encodeFunctionResult('willPay', [Boolean(overrides.willPayAlwaysTrue)]) as T;
+        }
+      }
+      throw new Error(`Unhandled mock RPC method: ${method}`);
+    },
+  };
+}
+
+describe('1. 0x53 Codec & Fail-Closed Invariants', () => {
+  it('matches official sponsored_transaction.md EIP test vector byte-for-byte', () => {
+    const vectorRaw =
+      '0x53f8aa82053980010a82c3508080826000c0941563915e194d8cfba1943570603f7606a3115508b8418db884349cab407ff72e20e2210dce9c197fb20972669e5229c63b6797a9786813be0756a50d40116344bea784813e3edc06c12297b69c28bb517609c3da324f0001a095792930f25103b264d0214d94b1474761e60ac682fcf4fb872025f7fc0464d0a04ada0eb20f64b5be56c19f9c34fcf026079129a9393da5d5171ab398a1d441eb';
+    const decoded = decodeSponsoredTransaction(vectorRaw);
+
+    expect(decoded.hash).toBe('0xc66e09ea428485b2dbf61a7c74b39acaf302aa8670b3dd7d4f212c06709607fe');
+    expect(decoded.chainId).toBe(1337n);
+    expect(decoded.sender.toLowerCase()).toBe('0x19e7e376e7c213b7e7e7e46cc70a5dd086daff2a');
+    expect(decoded.payer.toLowerCase()).toBe('0x1563915e194d8cfba1943570603f7606a3115508');
+
+    expect(
+      computeEoaPayerDigest({
+        chainId: 1337n,
+        sender: decoded.sender,
+        nonce: 0n,
+        maxPriorityFeePerGas: 1n,
+        maxFeePerGas: 10n,
+        gasLimit: 50_000n,
+      })
+    ).toBe('0xa869aff4d1e5e7842591555af8f4d4ae957f4f16ce67846dae43ce4917401143');
+
+    expect(
+      computeSenderDigest({
+        chainId: 1337n,
+        nonce: 0n,
+        maxPriorityFeePerGas: 1n,
+        maxFeePerGas: 10n,
+        gasLimit: 50_000n,
+        to: null,
+        value: 0n,
+        data: '0x6000',
+        accessList: [],
+        payer: decoded.payer,
+        payerData: decoded.payerData,
+      })
+    ).toBe('0xbcdd6a47eb61aebd0bf0c10495715e0b79117e7574f9c29232a13c1dd469e761');
+  });
+
+  it('round-trips contract-payer signed 0x53 tx', () => {
+    const wallet = ethers.Wallet.createRandom();
+    const signed = signSponsoredTransaction(wallet, {
+      chainId: BigInt(PHAROS_ATLANTIC.chainId),
+      nonce: 7n,
+      maxPriorityFeePerGas: 1_000_000_000n,
+      maxFeePerGas: 2_000_000_000n,
+      gasLimit: 55_000n,
+      to: PHAROS_ATLANTIC.contracts.referenceApp,
+      value: 0n,
+      data: '0xa444f5e90000000000000000000000000000000000000000000000000000000000000001',
+      payer: PHAROS_ATLANTIC.contracts.challengeSponsor,
+      payerData: '0x',
+    });
+
+    const decoded = decodeSponsoredTransaction(signed.raw);
+    expect(decoded.sender).toBe(wallet.address);
+    expect(decoded.upfrontMaxCostWei).toBe(55_000n * 2_000_000_000n);
+  });
+
+  it('fails closed on non-0x53 prefix, wrong RLP field count, and zero payer', () => {
+    expect(() => decodeSponsoredTransaction('0x02c0')).toThrow(/Expected 0x53/);
+    const bad13Fields = ethers.concat([new Uint8Array([0x53]), ethers.encodeRlp(Array(13).fill('0x'))]);
+    expect(() => decodeSponsoredTransaction(ethers.hexlify(bad13Fields))).toThrow(/Expected 14 RLP fields/);
+    expect(() =>
+      signSponsoredTransaction(ethers.Wallet.createRandom(), {
+        chainId: 688689n,
+        nonce: 0n,
+        maxPriorityFeePerGas: 1n,
+        maxFeePerGas: 2n,
+        gasLimit: 50_000n,
+        to: PHAROS_ATLANTIC.contracts.referenceApp,
+        payer: ethers.ZeroAddress,
+      })
+    ).toThrow(/zero address/);
+    expect(rlpUint(0n)).toBe('0x');
+    expect(rlpUint(15n)).toBe('0x0f');
+  });
+});
+
+describe('2. 6-Stage Preflight Firewall & Base-Fee Optimizer', () => {
+  const sender = '0x25fB52EE1942a3EfEF1732C8125ef953bc475B46';
+  const sponsor = PHAROS_ATLANTIC.contracts.challengeSponsor;
+  const target = PHAROS_ATLANTIC.contracts.referenceApp;
+
+  it('approves valid tx using 2x baseFee (2 gwei) and computes upfront quota savings', async () => {
+    const preflight = new SponsorShieldPreflight(createMockRpc({ estimateGas: 45_000n, baseFeeGwei: 1 }));
+    const res = await preflight.evaluate({ sender, payer: sponsor, to: target, data: '0xa444f5e9' });
+    expect(res.approved).toBe(true);
+    expect(res.gasPlan?.gasLimit).toBe(50_400n);
+    expect(res.gasPlan?.maxFeePerGas).toBe(ethers.parseUnits('2', 'gwei'));
+    expect(res.gasPlan?.savedUpfrontQuotaWei).toBeGreaterThan(0n);
+  });
+
+  it('blocks unactivated sender at Stage 1', async () => {
+    const preflight = new SponsorShieldPreflight(createMockRpc({ senderNonce: 0n, senderBal: 0n }));
+    const res = await preflight.evaluate({ sender, payer: sponsor, to: target });
+    expect(res.approved).toBe(false);
+    expect(res.code).toBe('SENDER_NOT_ACTIVATED');
+  });
+
+  it('blocks insufficient sender value at Stage 1', async () => {
+    const preflight = new SponsorShieldPreflight(createMockRpc({ senderBal: 100n }));
+    const res = await preflight.evaluate({ sender, payer: sponsor, to: target, value: 1_000n });
+    expect(res.approved).toBe(false);
+    expect(res.code).toBe('INSUFFICIENT_SENDER_VALUE');
+  });
+
+  it('blocks exiting sponsor at Stage 2 (TX_SPONSOR_WITHDRAW_PENDING)', async () => {
+    const preflight = new SponsorShieldPreflight(createMockRpc({ withdrawPending: ethers.parseEther('410') }));
+    const res = await preflight.evaluate({ sender, payer: sponsor, to: target });
+    expect(res.approved).toBe(false);
+    expect(res.code).toBe('TX_SPONSOR_WITHDRAW_PENDING');
+  });
+
+  it('blocks sponsor below water level at Stage 2 (TX_SPONSOR_BELOW_WATER_LEVEL)', async () => {
+    const preflight = new SponsorShieldPreflight(createMockRpc({ lockedBalance: ethers.parseEther('100') }));
+    const res = await preflight.evaluate({ sender, payer: sponsor, to: target });
+    expect(res.approved).toBe(false);
+    expect(res.code).toBe('TX_SPONSOR_BELOW_WATER_LEVEL');
+  });
+
+  it('blocks maxFeePerGas exceeding payer cap (TX_SPONSOR_GASPRICE_TOO_HIGH)', async () => {
+    const preflight = new SponsorShieldPreflight(createMockRpc({ maxGasPrice: ethers.parseUnits('10', 'gwei') }));
+    const res = await preflight.evaluate({
+      sender,
+      payer: sponsor,
+      to: target,
+      maxFeePerGasOverride: ethers.parseUnits('25', 'gwei'),
+    });
+    expect(res.approved).toBe(false);
+    expect(res.code).toBe('TX_SPONSOR_GASPRICE_TOO_HIGH');
+  });
+
+  it('blocks external policy webhook denial at Stage 4', async () => {
+    const preflight = new SponsorShieldPreflight(createMockRpc({}), {
+      policyHook: async () => ({ allowed: false, reason: 'KYC check failed' }),
+    });
+    const res = await preflight.evaluate({ sender, payer: sponsor, to: target });
+    expect(res.approved).toBe(false);
+    expect(res.code).toBe('EXTERNAL_POLICY_DENIED');
+  });
+
+  it('blocks app-level revert at Stage 6 with savedQuotaBurn=true', async () => {
+    const preflight = new SponsorShieldPreflight(createMockRpc({ simReverts: true }));
+    const res = await preflight.evaluate({ sender, payer: sponsor, to: target });
+    expect(res.approved).toBe(false);
+    expect(res.code).toBe('TARGET_EXECUTION_REVERT');
+    expect(res.savedQuotaBurn).toBe(true);
+  });
+});
+
+describe('3. MultiSponsorRouter, CircuitBreaker & 1-Line Adapter', () => {
+  const sender = '0x25fB52EE1942a3EfEF1732C8125ef953bc475B46';
+  const sponsor = PHAROS_ATLANTIC.contracts.challengeSponsor;
+  const backup = PHAROS_ATLANTIC.contracts.faucetSponsor;
+  const target = PHAROS_ATLANTIC.contracts.referenceApp;
+
+  it('fails over automatically when primary sponsor has zero budget', async () => {
+    const baseRpc = createMockRpc({});
+    const routerRpc: RpcClient = {
+      url: 'mock://router',
+      async call<T>(method: string, params: unknown[] = []): Promise<T> {
+        if (method === 'eth_call') {
+          const txObj = params[0] as { to: string; data: string };
+          if (txObj.to.toLowerCase() === sponsor.toLowerCase() && txObj.data.startsWith(challengeIface.getFunction('checkPayment')!.selector)) {
+            return challengeIface.encodeFunctionResult('checkPayment', [9, 500_000_000_000_000n, 0n]) as T;
+          }
+          if (txObj.to.toLowerCase() === backup.toLowerCase() && txObj.data.startsWith(challengeIface.getFunction('checkPayment')!.selector)) {
+            throw new Error('no checkPayment');
+          }
+        }
+        return baseRpc.call<T>(method, params);
+      },
+    };
+
+    const router = new MultiSponsorRouter(new SponsorShieldPreflight(routerRpc));
+    const result = await router.route(
+      { sender, to: target, data: '0xa444f5e9' },
+      [
+        { label: 'ChallengeSponsor', address: sponsor, priority: 1 },
+        { label: 'FaucetSponsor', address: backup, priority: 2 },
+      ]
+    );
+    expect(result.routed).toBe(true);
+    expect(result.failedOver).toBe(true);
+    expect(result.selected?.label).toBe('FaucetSponsor');
+  });
+
+  it('trips GaslessCircuitBreaker OPEN, recovers via HALF_OPEN, and blocks middleware with HTTP 503', async () => {
+    const t0 = Date.now();
+    const cb = new GaslessCircuitBreaker({ windowSize: 5, maxRevertRate: 0.4, minSamples: 4, cooldownMs: 60_000 });
+    cb.recordOutcome(true, t0);
+    cb.recordOutcome(false, t0 + 1);
+    cb.recordOutcome(false, t0 + 2);
+    const snap = cb.recordOutcome(false, t0 + 3);
+    expect(snap.state).toBe('OPEN');
+    expect(cb.canExecute(t0 + 1000).allowed).toBe(false);
+
+    const mw = createSponsorGuardMiddleware({
+      preflight: new SponsorShieldPreflight(createMockRpc({})),
+      circuitBreaker: cb,
+    });
+    let statusCode = 200;
+    await mw(
+      { body: { sender, payer: sponsor, to: target } },
+      { status(c) { statusCode = c; return this; }, json() {} },
+      () => {}
+    );
+    expect(statusCode).toBe(503);
+
+    expect(cb.canExecute(t0 + 65_000).state).toBe('HALF_OPEN');
+    expect(cb.recordOutcome(true, t0 + 65_001).state).toBe('CLOSED');
+  });
+
+  it('executes 1-line withPharosGasless dry-run cleanly', async () => {
+    const wallet = ethers.Wallet.createRandom();
+    const client = withPharosGasless(wallet, {
+      rpc: createMockRpc({}),
+      sponsors: [{ label: 'ChallengeSponsor', address: sponsor, priority: 1 }],
+    });
+    const res = await client.sendSponsored({ to: target, data: '0xa444f5e9', dryRun: true });
+    expect(res.status).toBe('DRY_RUN_READY');
+    expect(res.signed?.raw.startsWith('0x53')).toBe(true);
+  });
+});
+
+describe('4. EIP-712 VoucherKit for payerData', () => {
+  it('signs, verifies, encodes, decodes, and enforces expiry/signer on vouchers', async () => {
+    const backendSigner = ethers.Wallet.createRandom();
+    const domain = createDefaultVoucherDomain(PHAROS_ATLANTIC.contracts.challengeSponsor);
+    const voucher = {
+      sender: '0x25fB52EE1942a3EfEF1732C8125ef953bc475B46',
+      target: PHAROS_ATLANTIC.contracts.referenceApp,
+      selector: '0xa444f5e9',
+      maxGasLimit: 120_000n,
+      deadline: 2_000_000_000n,
+      nonce: 42n,
+    };
+
+    const sig = await signGaslessVoucher(backendSigner, domain, voucher);
+    const ok = verifyGaslessVoucher(domain, voucher, sig, backendSigner.address, 1_900_000_000n);
+    expect(ok.valid).toBe(true);
+
+    const expired = verifyGaslessVoucher(domain, voucher, sig, backendSigner.address, 2_000_000_001n);
+    expect(expired.valid).toBe(false);
+
+    const wrongSigner = verifyGaslessVoucher(domain, voucher, sig, ethers.Wallet.createRandom().address, 1_900_000_000n);
+    expect(wrongSigner.valid).toBe(false);
+
+    const packed = encodeVoucherPayerData(voucher, sig);
+    const unpacked = decodeVoucherPayerData(packed);
+    expect(unpacked.voucher.nonce).toBe(42n);
+    expect(unpacked.signature).toBe(sig);
+  });
+});
+
+describe('5. Static Block-STM Solidity Linter & Red-Team Fuzzer', () => {
+  it('grades a parallel-safe deterministic willPay contract A+', () => {
+    const cleanSol = `
+      contract SafeSponsor {
+        mapping(address => uint256) public remainingBudgetWei;
+        function willPay(PaymentContext calldata ctx) external returns (bool) {
+          if (ctx.sender != msg.sender) return false;
+          remainingBudgetWei[msg.sender] -= 1;
+          return true;
+        }
+      }
+    `;
+    const report = lintSponsorSolidity(cleanSol, 'SafeSponsor.sol');
+    expect(report.passed).toBe(true);
+    expect(report.grade).toBe('A+');
+    expect(report.findings.length).toBe(0);
+  });
+
+  it('catches Block-STM serialization, block.timestamp, missing sender check, and selfdestruct', () => {
+    const badSol = `
+      contract BadSponsor {
+        uint256 public totalSponsored;
+        function willPay(PaymentContext calldata ctx) external returns (bool) {
+          if (block.timestamp > 0) {
+            totalSponsored++;
+          }
+          selfdestruct(payable(msg.sender));
+          return true;
+        }
+      }
+    `;
+    const report = lintSponsorSolidity(badSol, 'BadSponsor.sol');
+    expect(report.passed).toBe(false);
+    expect(report.grade).toBe('F');
+    const rules = report.findings.map((f) => f.ruleId);
+    expect(rules).toContain('NO_BLOCK_TIME_DEPENDENCY');
+    expect(rules).toContain('NO_SELFDESTRUCT');
+    expect(rules).toContain('REQUIRE_SENDER_MATCH');
+    expect(rules).toContain('BLOCK_STM_SERIALIZATION_HAZARD');
+  });
+
+  it('fuzzes a hardened sponsor as A+ and flags a vulnerable sponsor as F', async () => {
+    const safeReport = await new SponsorRedTeamFuzzer(createMockRpc({ willPayAlwaysTrue: false })).fuzz(
+      PHAROS_ATLANTIC.contracts.challengeSponsor
+    );
+    expect(safeReport.grade).toBe('A+');
+    expect(safeReport.defendedCount).toBe(8);
+
+    const vulnReport = await new SponsorRedTeamFuzzer(createMockRpc({ willPayAlwaysTrue: true })).fuzz(
+      PHAROS_ATLANTIC.contracts.challengeSponsor
+    );
+    expect(vulnReport.grade).toBe('F');
+    expect(vulnReport.defendedCount).toBeLessThan(8);
+  });
+});
+
+describe('6. Offline Replay Cache, Auditor, Forensics & Compensation Ledger', () => {
+  it('records and replays RPC calls deterministically and fails closed on cache miss', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pharos-replay-'));
+    try {
+      const recorder = new CachingRpcClient({ cacheDir: tmpDir, mode: 'record', inner: createMockRpc({}) });
+      const gasPrice = await recorder.call<string>('eth_gasPrice', []);
+      expect(gasPrice).toBe(ethers.toQuantity(ethers.parseUnits('10', 'gwei')));
+
+      const replayer = new CachingRpcClient({ cacheDir: tmpDir, mode: 'replay' });
+      const replayed = await replayer.call<string>('eth_gasPrice', []);
+      expect(replayed).toBe(gasPrice);
+      expect(replayer.getHitCount()).toBe(1);
+
+      await expect(replayer.call('eth_blockNumber', [])).rejects.toThrow(/REPLAY_CACHE_MISS/);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('audits healthy sponsor as PASS and exiting sponsor as FAIL', async () => {
+    const passRep = await new SponsorTrustAuditor(createMockRpc({})).audit(PHAROS_ATLANTIC.contracts.challengeSponsor);
+    expect(passRep.verdict).toBe('PASS');
+
+    const failRep = await new SponsorTrustAuditor(
+      createMockRpc({ withdrawPending: ethers.parseEther('400') })
+    ).audit(PHAROS_ATLANTIC.contracts.challengeSponsor);
+    expect(failRep.verdict).toBe('FAIL');
+  });
+
+  it('decodes pre-inclusion RPC errors and exports CSV/Markdown compensation ledger', () => {
+    const decoded = decodePreInclusionRpcError('RPC error: TX_SPONSOR_BELOW_WATER_LEVEL');
+    expect(decoded.matched).toBe(true);
+    expect(decoded.code).toBe('TX_SPONSOR_BELOW_WATER_LEVEL');
+
+    const ledger = buildCompensationLedger([
+      {
+        txHash: '0xabc123',
+        explorerUrl: 'https://atlantic.pharosscan.xyz/tx/0xabc123',
+        blockNumber: 100,
+        transactionIndex: 0,
+        txType: '0x53',
+        status: 'REVERTED',
+        classification: 'APPROVED_TARGET_REVERTED',
+        sender: '0x25fB52EE1942a3EfEF1732C8125ef953bc475B46',
+        payer: PHAROS_ATLANTIC.contracts.challengeSponsor,
+        to: PHAROS_ATLANTIC.contracts.referenceApp,
+        gasLimit: 150_000n,
+        gasUsed: 42_000n,
+        maxFeePerGas: 10_000_000_000n,
+        effectiveGasPrice: 10_000_000_000n,
+        upfrontReserveWei: 1_500_000_000_000_000n,
+        actualSettledWei: 420_000_000_000_000n,
+        phantomQuotaBurnWei: 1_080_000_000_000_000n,
+        senderBalanceBeforeWei: ethers.parseEther('0.02'),
+        senderBalanceAfterWei: ethers.parseEther('0.02'),
+        senderBalanceDeltaWei: 0n,
+        senderPaidGas: false,
+        summary: 'Approved then reverted',
+      },
+    ]);
+
+    expect(ledger.totals.revertRefundCount).toBe(1);
+    expect(ledger.totals.totalRevertCompensationWei).toBe(1_500_000_000_000_000n);
+    expect(exportLedgerCsv(ledger)).toContain('APPROVED_TARGET_REVERTED');
+    expect(exportLedgerMarkdown(ledger)).toContain('TOTAL (1 txs)');
+  });
+
+  it('rejects reverting payload with HTTP 422 in Relayer Middleware', async () => {
+    const mw = createSponsorGuardMiddleware({
+      preflight: new SponsorShieldPreflight(createMockRpc({ simReverts: true })),
+    });
+    let statusCode = 200;
+    let payload: unknown;
+    await mw(
+      { body: { sender: '0x25fB52EE1942a3EfEF1732C8125ef953bc475B46', payer: PHAROS_ATLANTIC.contracts.challengeSponsor, to: PHAROS_ATLANTIC.contracts.referenceApp } },
+      { status(code) { statusCode = code; return this; }, json(data) { payload = data; } },
+      () => {}
+    );
+    expect(statusCode).toBe(422);
+    expect((payload as { error: string }).error).toBe('TARGET_EXECUTION_REVERT');
+  });
+});
+
+describe('7. AI Agent Payments (x402 -> 0x53), Stablecoin Quoter & AgentSpendPolicy', () => {
+  it('prepares an x402 HTTP 402 payment as a gasless 0x53 ERC-20 transfer', async () => {
+    const wallet = ethers.Wallet.createRandom();
+    const res = await prepareX402GaslessPayment({
+      wallet,
+      preflight: new SponsorShieldPreflight(createMockRpc({})),
+      payer: PHAROS_ATLANTIC.contracts.challengeSponsor,
+      challenge: {
+        scheme: 'exact',
+        network: 'pharos-atlantic',
+        tokenAddress: PHAROS_ATLANTIC.contracts.rescueVault,
+        recipient: '0x1e2A30A3E7dcaD8816dAB6B9aaA8DDD8820DD7A9',
+        amountAtomic: 1_000_000n,
+      },
+    });
+    expect(res.approved).toBe(true);
+    expect(res.signed?.raw.startsWith('0x53')).toBe(true);
+    expect(res.paymentHeader).toBeTruthy();
+  });
+
+  it('quotes 0x53 gas fees in 6-decimal USDC micro-units with markup', () => {
+    const quote = quoteStablecoinGas({
+      gasLimit: 50_000n,
+      maxFeePerGasWei: ethers.parseUnits('2', 'gwei'),
+      prosPriceUsd: 0.5,
+      markupBps: 1000,
+    });
+    expect(quote.upfrontReservePros).toBe('0.000100');
+    expect(quote.totalChargeUsdcMicro).toBeGreaterThan(0n);
+  });
+
+  it('enforces AgentSpendPolicy allowlist, tx cap, spend cap, and kill-switch', async () => {
+    const policy = new AgentSpendPolicy({
+      maxTxPerSession: 2,
+      maxReserveWeiPerSession: ethers.parseEther('0.005'),
+      allowedTargets: [PHAROS_ATLANTIC.contracts.referenceApp],
+      allowedSelectors: ['0xa444f5e9'],
+    });
+
+    const validReq = {
+      sender: '0x25fB52EE1942a3EfEF1732C8125ef953bc475B46',
+      payer: PHAROS_ATLANTIC.contracts.challengeSponsor,
+      to: PHAROS_ATLANTIC.contracts.referenceApp,
+      data: '0xa444f5e90000000000000000000000000000000000000000000000000000000000000001',
+    };
+    expect(policy.evaluateRequest(validReq, ethers.parseEther('0.001')).allowed).toBe(true);
+    expect(
+      policy.evaluateRequest({ ...validReq, to: '0x000000000000000000000000000000000000dEaD' }).allowed
+    ).toBe(false);
+
+    policy.recordSpend(ethers.parseEther('0.003'));
+    expect(policy.evaluateRequest(validReq, ethers.parseEther('0.003')).allowed).toBe(false);
+
+    policy.kill();
+    expect(policy.evaluateRequest(validReq, 0n).allowed).toBe(false);
+  });
+});
+
+void ReceiptForensics;
