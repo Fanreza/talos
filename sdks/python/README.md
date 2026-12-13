@@ -47,3 +47,13 @@ report = ReceiptForensics(rpc).diagnose(
 )
 print(report.classification, report.sender_balance_delta_wei)
 ```
+
+## CLI (`talos-py`)
+
+```bash
+talos-py doctor
+talos-py preflight --sender 0x1e2A30A3E7dcaD8816dAB6B9aaA8DDD8820DD7A9
+talos-py route --sender 0x96786BaEd9A2ea5BD8B8A5eF713005721C02cc3C
+talos-py diagnose 0x504cd21b9b9fdcb0e4ec11f96a92a8df7aad9c2fdf10000a11def800d12c842f
+talos-py quote-usdc --gas 50000 --gwei 2
+```

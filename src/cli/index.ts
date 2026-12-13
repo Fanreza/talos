@@ -28,12 +28,13 @@ import {
   formatPrometheusMetrics,
   analyzeConcurrencyOrder,
   exportToolSchemas,
+  simulateSponsorMatrix,
   REFERENCE_APP_ABI,
 } from '../index.js';
 
 const refIface = new ethers.Interface(REFERENCE_APP_ABI);
 
-const TALOS_VERSION = '1.4.0';
+const TALOS_VERSION = '1.5.0';
 const USE_COLOR = Boolean(process.stdout.isTTY) && !process.env.NO_COLOR && !process.argv.includes('--json');
 const colorPass = (s: string) => (USE_COLOR ? `\x1b[32m${s}\x1b[0m` : s);
 const colorFail = (s: string) => (USE_COLOR ? `\x1b[31m${s}\x1b[0m` : s);
@@ -321,6 +322,37 @@ async function main(): Promise<void> {
 
   if (cmd === 'cost-compare') {
     runCostCompare();
+    return;
+  }
+
+  if (cmd === 'matrix') {
+    const lockedPros = Number(getArg('--locked') ?? '500');
+    const maxGasPriceCapGwei = Number(getArg('--cap') ?? '20');
+    const avgGasUsed = Number(getArg('--gas') ?? '45000');
+    const bufferPercent = Number(getArg('--buffer') ?? '12');
+    const report = simulateSponsorMatrix({
+      lockedPros,
+      maxGasPriceCapGwei,
+      avgGasUsed,
+      bufferPercent,
+    });
+    if (hasFlag('--json')) {
+      jsonOut(report);
+      return;
+    }
+    console.log(
+      `\ntalos matrix · Locked=${report.lockedPros} PROS | Cap=${report.maxGasPriceCapGwei} gwei | WaterLevel=${report.waterLevelPros} PROS | Headroom=${report.headroomPros} PROS\n`
+    );
+    console.log(
+      `${'Gas (gwei)'.padEnd(12)} | ${'Revert %'.padEnd(10)} | ${'Settled/Tx'.padEnd(14)} | ${'Runway (txs)'.padEnd(14)} | ${'Effective OK'.padEnd(14)} | Wasted (PROS)`
+    );
+    console.log('-'.repeat(92));
+    for (const s of report.scenarios) {
+      console.log(
+        `${String(s.gasPriceGwei).padEnd(12)} | ${`${s.revertRatePercent}%`.padEnd(10)} | ${`${s.txCostSettledPros} PROS`.padEnd(14)} | ${s.estimatedTxRunway.toLocaleString().padEnd(14)} | ${s.effectiveSuccessfulTxs.toLocaleString().padEnd(14)} | ${s.wastedRevertPros}`
+      );
+    }
+    console.log('');
     return;
   }
 

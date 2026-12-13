@@ -1,6 +1,6 @@
 {
   "name": "talos",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "TypeScript SDK, CLI, HTTP relayer middleware, Block-STM Solidity linter, policy tester, x402 payment helper, and MCP server for Pharos native type-0x53 sponsored transactions.",
   "type": "module",
   "license": "Apache-2.0",

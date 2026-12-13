@@ -114,7 +114,7 @@ rl.on('line', async (line) => {
       sendResponse(req.id, {
         protocolVersion: '2024-11-05',
         capabilities: { tools: {} },
-        serverInfo: { name: 'talos-mcp', version: '1.4.0' },
+        serverInfo: { name: 'talos-mcp', version: '1.5.0' },
       });
       return;
     }

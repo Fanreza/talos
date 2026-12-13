@@ -22,9 +22,16 @@ from .forensics import ForensicsReport, ReceiptForensics
 from .payments import StablecoinGasQuote, encode_erc20_transfer, quote_stablecoin_gas
 from .preflight import GasPlan, PreflightDecision, PreflightStage, SponsorShieldPreflight
 from .registry import SponsorRegistryReader, SponsorRegistrySnapshot
+from .router import (
+    GaslessCircuitBreaker,
+    MultiSponsorRouter,
+    RouteAttempt,
+    RouteResult,
+    SponsorRouteCandidate,
+)
 from .rpc import PharosRpcClient, PharosRpcError, redact_rpc_url
 
-__version__ = "1.4.0"
+__version__ = "1.5.0"
 
 __all__ = [
     "__version__",
@@ -51,6 +58,11 @@ __all__ = [
     "GasPlan",
     "PreflightDecision",
     "SponsorShieldPreflight",
+    "SponsorRouteCandidate",
+    "RouteAttempt",
+    "RouteResult",
+    "MultiSponsorRouter",
+    "GaslessCircuitBreaker",
     "ForensicsReport",
     "ReceiptForensics",
     "StablecoinGasQuote",

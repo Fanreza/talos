@@ -11,8 +11,11 @@ from eth_utils import keccak
 
 from talos import (
     PHAROS_ATLANTIC,
+    GaslessCircuitBreaker,
+    MultiSponsorRouter,
     ReceiptForensics,
     SponsoredTransactionInput,
+    SponsorRouteCandidate,
     SponsorShieldPreflight,
     compute_eoa_payer_auth_digest,
     decode_sponsored_transaction,
@@ -283,3 +286,63 @@ def test_payments_helpers() -> None:
     assert quote.usdc_micro_units == 55
     calldata = encode_erc20_transfer("0x1e2A30A3E7dcaD8816dAB6B9aaA8DDD8820DD7A9", 1_000_000)
     assert calldata.startswith("0xa9059cbb")
+
+
+def test_python_circuit_breaker_and_router_failover() -> None:
+    cb = GaslessCircuitBreaker(window_size=4, max_revert_rate=0.4, cooldown_seconds=0.05, min_samples=3)
+    assert cb.can_attempt()
+    cb.record(False)
+    cb.record(False)
+    cb.record(True)
+    assert cb.state == "OPEN"
+    assert not cb.can_attempt()
+
+    # Router fails over from primary (below water level) to backup (healthy)
+    primary = PHAROS_ATLANTIC["contracts"]["challenge_sponsor"]
+    backup = PHAROS_ATLANTIC["contracts"]["faucet_sponsor"]
+    sel_locked = keccak(text="lockedBalanceOf(address)")[:4].hex()
+    sel_max_gas = keccak(text="maxGasPriceOf(address)")[:4].hex()
+    sel_withdraw = keccak(text="withdrawalOf(address)")[:4].hex()
+    sel_delay = keccak(text="getWithdrawDelayBlocks()")[:4].hex()
+    sel_cap = keccak(text="maxGasLimitPerTx()")[:4].hex()
+
+    def handle_call(params: list[Any]) -> str:
+        data = params[0]["data"][2:]
+        if data.startswith(sel_locked):
+            target_sponsor = "0x" + data[-40:]
+            bal = 10 * 10**18 if target_sponsor.lower() == primary.lower() else 900 * 10**18
+            return "0x" + abi_encode(["uint256"], [bal]).hex()
+        if data.startswith(sel_max_gas):
+            return "0x" + abi_encode(["uint256"], [20 * 10**9]).hex()
+        if data.startswith(sel_withdraw):
+            return "0x" + abi_encode(["uint256", "uint256"], [0, 0]).hex()
+        if data.startswith(sel_delay):
+            return "0x" + abi_encode(["uint256"], [256]).hex()
+        if data.startswith(sel_cap):
+            return "0x" + abi_encode(["uint64"], [300_000]).hex()
+        return "0x" + abi_encode(["uint8", "uint256", "uint256"], [0, 100, 1000]).hex()
+
+    rpc = MockRpc(
+        {
+            "eth_getTransactionCount": "0x2",
+            "eth_getBalance": hex(10**16),
+            "eth_getCode": "0x60806040",
+            "eth_getBlockByNumber": {"baseFeePerGas": hex(10**9)},
+            "eth_estimateGas": hex(44_564),
+            "eth_call": handle_call,
+        }
+    )
+    router = MultiSponsorRouter(SponsorShieldPreflight(rpc))  # type: ignore[arg-type]
+    res = router.route(
+        sender="0x1e2A30A3E7dcaD8816dAB6B9aaA8DDD8820DD7A9",
+        to=PHAROS_ATLANTIC["contracts"]["reference_app"],
+        candidates=[
+            SponsorRouteCandidate("ChallengeSponsor", primary, 1),
+            SponsorRouteCandidate("FaucetSponsor", backup, 2),
+        ],
+    )
+    assert res.routed
+    assert res.failed_over
+    assert res.selected is not None
+    assert res.selected.label == "FaucetSponsor"
+

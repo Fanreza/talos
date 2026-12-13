@@ -2,6 +2,15 @@
 
 All notable changes to `talos` are documented in this file.
 
+## [1.5.0] - 2026-12-14
+### Added
+- `WebhookAlertSink` (`src/core/webhooks.ts`): Discord, Slack, Telegram, and HMAC-SHA256 generic webhook dispatcher with per-alert cooldown deduplication.
+- `formatOtelSpan` and `formatStructuredLog` (`src/core/webhooks.ts`): OpenTelemetry-compatible trace spans and structured JSON audit logs.
+- `createViemSponsoredAdapter` (`src/core/viem.ts`): Zero-dependency structural adapter for `viem` / `wagmi` clients.
+- `simulateSponsorMatrix` (`src/core/matrix.ts`) & `talos matrix` CLI: deterministic vault runway and revert-waste capacity planning across gas price and revert rate scenarios.
+- `SponsoredBatchExecutor` (`src/core/batch.ts`): managed batch execution with monotonic nonces, multi-sponsor failover, and circuit breaker protection.
+- Python SDK parity (`sdks/python`): `MultiSponsorRouter`, `GaslessCircuitBreaker`, and `talos-py` CLI (`doctor`, `preflight`, `route`, `diagnose`, `quote-usdc`).
+
 ## [1.4.0] - 2026-12-14
 ### Added
 - Native Python SDK (`sdks/python`, package `talos-pharos`) with 14-field EIP-2718 `0x53` RLP codec/signer, EOA payer authorization, `PharosRpcClient`, `SponsorRegistryReader`, `SponsorShieldPreflight`, `ReceiptForensics`, `quote_stablecoin_gas`, and `pytest` CI job.

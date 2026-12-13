@@ -49,6 +49,14 @@ import {
   createSponsorGuardMiddleware,
   createFetchSponsorGuardHandler,
   exportToolSchemas,
+  WebhookAlertSink,
+  formatWebhookPayload,
+  signWebhookBody,
+  formatOtelSpan,
+  formatStructuredLog,
+  createViemSponsoredAdapter,
+  simulateSponsorMatrix,
+  SponsoredBatchExecutor,
   PHAROS_ATLANTIC,
   CHALLENGE_SPONSOR_ABI,
   SPONSOR_REGISTRY_ABI,
@@ -995,6 +1003,137 @@ describe('11. v1.4 Security Hardening (uint64 bounds, EIP-2 low-s, tx.origin, UR
     expect(redactRpcUrl('https://rpc.example.com?apiKey=secret123')).toBe(
       'https://rpc.example.com/?REDACTED'
     );
+  });
+});
+
+describe('12. v1.5 Webhooks, OTel Spans, viem Adapter, Matrix Simulator & Batch Executor', () => {
+  it('dispatches HMAC-signed webhooks with cooldown deduplication and Discord/Slack/Telegram formats', async () => {
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    const mockFetch = (async (url: string | URL | Request, init?: RequestInit) => {
+      calls.push({ url: String(url), init: init ?? {} });
+      return new Response('ok', { status: 200 });
+    }) as typeof fetch;
+
+    const sink = new WebhookAlertSink({
+      url: 'https://hooks.example.com/talos',
+      kind: 'generic',
+      hmacSecret: 'super-secret',
+      cooldownMs: 60_000,
+      fetchFn: mockFetch,
+    });
+
+    const alert = {
+      severity: 'CRITICAL' as const,
+      code: 'WITHDRAW_EXIT_DETECTED',
+      sponsor: PHAROS_ATLANTIC.contracts.challengeSponsor,
+      message: 'Sponsor initiated 256-block withdrawal.',
+      timestamp: '2026-12-14T00:00:00.000Z',
+    };
+
+    const r1 = await sink.send(alert, 1000);
+    expect(r1.sent).toBe(true);
+    expect(r1.suppressedByCooldown).toBe(false);
+    expect(r1.signature).toBe(signWebhookBody(JSON.stringify(r1.payload), 'super-secret'));
+    expect(calls.length).toBe(1);
+
+    // Within cooldown -> suppressed
+    const r2 = await sink.send(alert, 10_000);
+    expect(r2.sent).toBe(false);
+    expect(r2.suppressedByCooldown).toBe(true);
+    expect(calls.length).toBe(1);
+
+    // After cooldown -> sent again
+    const r3 = await sink.send(alert, 70_000);
+    expect(r3.sent).toBe(true);
+    expect(calls.length).toBe(2);
+
+    const discord = formatWebhookPayload(alert, 'discord');
+    expect(Array.isArray(discord.embeds)).toBe(true);
+    const slack = formatWebhookPayload(alert, 'slack');
+    expect(Array.isArray(slack.blocks)).toBe(true);
+    const tg = formatWebhookPayload(alert, 'telegram', '12345');
+    expect(tg.chat_id).toBe('12345');
+  });
+
+  it('produces valid OpenTelemetry span records and structured JSON audit logs', () => {
+    const span = formatOtelSpan({
+      name: 'talos.preflight',
+      startTimeMs: 1_700_000_000_000,
+      endTimeMs: 1_700_000_000_120,
+      ok: true,
+      attributes: { 'pharos.chain_id': 688689, 'pharos.approved': true },
+    });
+    expect(span.traceId.length).toBe(32);
+    expect(span.spanId.length).toBe(16);
+    expect(span.status.code).toBe('OK');
+
+    const logLine = formatStructuredLog('preflight', {
+      approved: true,
+      stage: 'READY',
+      code: 'PREFLIGHT_APPROVED',
+      reason: 'ok',
+      savedQuotaBurn: false,
+      stages: [],
+    });
+    const parsed = JSON.parse(logLine);
+    expect(parsed.service).toBe('talos');
+    expect(parsed.event).toBe('preflight');
+    expect(parsed.approved).toBe(true);
+  });
+
+  it('adapts any viem PublicClient/WalletClient via createViemSponsoredAdapter', async () => {
+    const mockRpc = createMockRpc({});
+    const fakeViemClient = {
+      account: { address: '0x25fB52EE1942a3EfEF1732C8125ef953bc475B46' },
+      request: async ({ method, params }: { method: string; params?: unknown[] }) =>
+        mockRpc.call(method, params ?? []),
+    };
+    const adapter = createViemSponsoredAdapter(fakeViemClient);
+    const decision = await adapter.preflight({
+      to: PHAROS_ATLANTIC.contracts.referenceApp,
+      data: '0xa444f5e90000000000000000000000000000000000000000000000000000000000000001',
+    });
+    expect(decision.approved).toBe(true);
+    expect(decision.gasPlan?.gasLimit).toBeGreaterThan(0n);
+  });
+
+  it('simulates sponsor vault runway and revert waste across gas prices in simulateSponsorMatrix', () => {
+    const report = simulateSponsorMatrix({
+      lockedPros: 500,
+      maxGasPriceCapGwei: 20,
+      avgGasUsed: 45_000,
+      gasPricesGwei: [2, 10],
+      revertRates: [0, 0.2],
+    });
+    expect(report.waterLevelPros).toBe(400);
+    expect(report.headroomPros).toBe(100);
+    expect(report.scenarios.length).toBe(4);
+    const rev20 = report.scenarios.find((s) => s.gasPriceGwei === 10 && s.revertRatePercent === 20)!;
+    expect(rev20.wastedRevertPros).toBeGreaterThan(0);
+    expect(rev20.effectiveSuccessfulTxs).toBeLessThan(rev20.estimatedTxRunway);
+  });
+
+  it('executes managed dry-run batches with monotonic nonces and circuit breaker protection', async () => {
+    const wallet = ethers.Wallet.createRandom();
+    const rpc = createMockRpc({});
+    const executor = new SponsoredBatchExecutor(
+      rpc,
+      wallet,
+      [{ label: 'ChallengeSponsor', address: PHAROS_ATLANTIC.contracts.challengeSponsor, priority: 1 }],
+      { circuitBreaker: new GaslessCircuitBreaker({ windowSize: 5, maxRevertRate: 0.5 }) }
+    );
+    const summary = await executor.executeBatch(
+      [
+        { id: 'job-1', to: PHAROS_ATLANTIC.contracts.referenceApp, data: '0xa444f5e90000000000000000000000000000000000000000000000000000000000000001' },
+        { id: 'job-2', to: PHAROS_ATLANTIC.contracts.referenceApp, data: '0xa444f5e90000000000000000000000000000000000000000000000000000000000000002' },
+      ],
+      { dryRun: true }
+    );
+    expect(summary.total).toBe(2);
+    expect(summary.succeeded).toBe(2);
+    expect(summary.results[0].nonce).toBe(1n);
+    expect(summary.results[1].nonce).toBe(2n);
+    expect(summary.results[0].raw?.startsWith('0x53')).toBe(true);
   });
 });
 
