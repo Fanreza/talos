@@ -1,15 +1,47 @@
 {
   "name": "talos",
   "version": "1.4.0",
-  "description": "All-in-one TypeScript SDK, CLI, Express Relayer Middleware, Block-STM Solidity Linter, 8-Vector Red-Team Fuzzer, and AI MCP Server for Pharos native type-0x53 sponsored transactions.",
+  "description": "TypeScript SDK, CLI, HTTP relayer middleware, Block-STM Solidity linter, policy tester, x402 payment helper, and MCP server for Pharos native type-0x53 sponsored transactions.",
   "type": "module",
   "license": "Apache-2.0",
+  "author": "Fanreza",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Fanreza/talos.git"
+  },
+  "homepage": "https://github.com/Fanreza/talos#readme",
+  "bugs": {
+    "url": "https://github.com/Fanreza/talos/issues"
+  },
+  "keywords": [
+    "pharos",
+    "sponsored-transactions",
+    "0x53",
+    "gasless",
+    "paymaster",
+    "relayer",
+    "mcp",
+    "x402",
+    "evm",
+    "sdk"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "files": [
+    "dist",
+    "skills",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "import": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
     }
   },
   "bin": {
